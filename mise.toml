@@ -1,5 +1,5 @@
 [tools]
 node = "22.24.0"
 # package.json の packageManager と揃える（ズレると pnpm が自己切替する）
-pnpm = "10.34.9"
+pnpm = "10.34.10"
 "npm:@antfu/ni" = "30.6.0"
