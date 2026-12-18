@@ -17,7 +17,7 @@ const { DarkTheme, Button } = window.Placeastro;
 
 ## Styling idiom
 
-- **Tailwind utilities are precompiled.** Only classes that already appear in `_ds_bundle.css` exist; there is no JIT. Before using a class, grep `_ds_bundle.css`. If a class is missing, use an inline `style` with a token instead, e.g. `style={{ background: 'var(--card)' }}`.
+- **Tailwind utilities are precompiled.** Only classes that already appear in `components/bundle.css` exist; there is no JIT. Before using a class, grep `components/bundle.css`. If a class is missing, use an inline `style` with a token instead, e.g. `style={{ background: 'var(--card)' }}`.
 - **Tokens** (`var(--name)`): `--background` `--foreground` `--card` `--card-foreground` `--primary` (amber, the accent) `--primary-foreground` `--secondary` `--secondary-foreground` `--muted` `--muted-foreground` `--accent` `--destructive` `--border` `--input` `--ring` `--radius`.
 - **Fonts**: `--font-body` (Outfit, the default), `--font-display` (Crimson Pro, for headings and the wordmark, usually italic), `--font-mono` (JetBrains Mono). Display heading class: `font-[family-name:var(--font-display)] italic tracking-tight`.
 - **Utility families that exist**:
@@ -35,7 +35,7 @@ const { DarkTheme, Button } = window.Placeastro;
 - `Tooltip` + `TooltipTrigger asChild` / `TooltipContent` (the provider is built in; content is portalled with an amber `bg-primary` surface).
 - `Gallery` (`imageUrls: string[]`): an autoplaying square image carousel. `CopyToClipboard` (`text`): a clipboard icon.
 
-Per-component API and examples: `components/<group>/<Name>/<Name>.prompt.md` and `.d.ts`.
+Per-component API and examples: `components/<Name>/README.md` and `components/index.d.ts`.
 
 ## Example
 
