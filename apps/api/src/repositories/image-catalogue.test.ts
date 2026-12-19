@@ -114,4 +114,19 @@ describe('D1 の画像カタログ', () => {
     for (const image of images) await db.insert(placeImages).values(image);
     return createD1ImageCatalogue(platform.env.DB);
   });
+
+  it('一覧は天体の番号が不正な行だけを除く', async () => {
+    const valid = placeImage('valid', '2024-01-01 00:00:00');
+    const db = drizzle(platform.env.DB);
+    await db
+      .insert(placeImages)
+      .values([
+        { ...valid, id: 'unknown-catalogue', catalogue: 'IC' },
+        valid,
+        { ...valid, id: 'empty-number', catalogueNumber: '' },
+      ]);
+    expect(await createD1ImageCatalogue(platform.env.DB).list()).toEqual([
+      valid,
+    ]);
+  });
 });

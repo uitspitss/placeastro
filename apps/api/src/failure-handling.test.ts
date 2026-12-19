@@ -155,6 +155,43 @@ describe('oRPC の失敗', () => {
   );
 });
 
+describe('天体の番号が不正な行', () => {
+  const row = (id: string, catalogue: string, catalogueNumber: string) => [
+    id,
+    'https://img.example/image.jpg',
+    'NASA',
+    'https://nasa.example/image',
+    catalogue,
+    catalogueNumber,
+    '2024-01-01 00:00:00',
+    '2024-01-01 00:00:00',
+    null,
+  ];
+  const d1WithInvalidRows = () =>
+    d1Stub(async () => [
+      row('unknown-catalogue', 'IC', '434'),
+      row('valid', 'M', '42'),
+      row('empty-number', 'M', ''),
+    ]);
+
+  it('一覧は残りの画像を返し、除いた行の id を Sentry に 1 回で記録する', async () => {
+    const { rpc, sentryErrors } = setup(d1WithInvalidRows());
+    const res = await rpc('list');
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body).json).toEqual([
+      expect.objectContaining({ id: 'valid' }),
+    ]);
+    expect(sentryErrors()).toHaveLength(1);
+    expect(sentryErrors()[0]).toContain('unknown-catalogue, empty-number');
+  });
+
+  it('/random は残りの画像を返す', async () => {
+    const { send, sentryErrors } = setup(d1WithInvalidRows());
+    expect((await send('/random')).status).toBe(200);
+    expect(sentryErrors()).toHaveLength(1);
+  });
+});
+
 describe('Sentry とログに秘密を出さない', () => {
   const SECRET = 'test-secret-test-secret-test-secret';
   const TOKEN = 'SESSIONTOKENSESSIONTOKENSESSION1';
