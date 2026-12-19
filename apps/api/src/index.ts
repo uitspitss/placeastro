@@ -6,6 +6,11 @@ import { contextStorage } from 'hono/context-storage';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { createAuth } from './lib/auth';
+import {
+  redactBreadcrumb,
+  redactEvent,
+  redactTransaction,
+} from './lib/redact-query-params';
 import type { HonoEnv } from './orpc';
 import { placeImageRouter } from './routers/place-image-router';
 import { imageRoutes } from './routes/image-routes';
@@ -37,6 +42,9 @@ const sentryMiddleware = sentry(app, (env) => ({
   dsn: env.SENTRY_DSN,
   // エラー送信はサンプリング率に影響されない。トランザクション量が気になれば下げる。
   tracesSampleRate: 1.0,
+  beforeSend: redactEvent,
+  beforeSendTransaction: redactTransaction,
+  beforeBreadcrumb: redactBreadcrumb,
 }));
 
 app.use('*', (c, next) => {

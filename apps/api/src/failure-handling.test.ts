@@ -55,20 +55,41 @@ function setup(db: unknown) {
     return { status: res.status, body };
   };
 
-  const rpc = (procedure: string, input?: unknown) =>
+  const rpc = (procedure: string, input?: unknown, cookie = '') =>
     send(`/api/rpc/placeImages/${procedure}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ json: input }),
     });
 
   const sentryErrors = () =>
     envelopes.filter((envelope) => envelope.includes('"type":"event"'));
 
-  return { send, rpc, sentryErrors };
+  return { send, rpc, sentryErrors, envelopes };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+async function signedSessionCookie(token: string, secret: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(token),
+  );
+  const value = `${token}.${btoa(String.fromCharCode(...new Uint8Array(signature)))}`;
+  return `better-auth.session_token=${encodeURIComponent(value)}`;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('画像ルートの失敗', () => {
   it.each(['/m/42', '/random', '/m/42/info'])(
@@ -102,6 +123,27 @@ describe('oRPC の失敗', () => {
       expect(sentryErrors()[0]).toContain(D1_FAILURE);
     },
   );
+});
+
+describe('Sentry に送る内容', () => {
+  it('セッションの検索に失敗しても、セッショントークンを送らない', async () => {
+    const secret = 'test-secret-test-secret-test-secret';
+    const token = 'SESSIONTOKENSESSIONTOKENSESSION1';
+    vi.stubEnv('BETTER_AUTH_SECRET', secret);
+    const { rpc, sentryErrors, envelopes } = setup(failingD1());
+
+    const res = await rpc(
+      'getUploadUrl',
+      { key: 'M/uuid' },
+      await signedSessionCookie(token, secret),
+    );
+
+    expect(res.status).toBe(500);
+    expect(sentryErrors()).toHaveLength(1);
+    // SQL は調査に要るので残す。これでトークンを使う検索まで進んだことも分かる
+    expect(sentryErrors()[0]).toContain('from \\"sessions\\"');
+    expect(envelopes.join('\n')).not.toContain(token);
+  });
 });
 
 describe('想定内の失敗は Sentry に記録しない', () => {
