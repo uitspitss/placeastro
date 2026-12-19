@@ -19,6 +19,15 @@ catalog:
   react-dom: ^19.0.0
   neverthrow: ^8.2.0
 
+# install 時のスクリプトは、無いと動かないものだけ許可する。
+# better-sqlite3 は drizzle-kit studio が使うバイナリをここで取得する
+allowBuilds:
+  better-sqlite3: true
+  "@biomejs/biome": false
+  esbuild: false
+  lefthook: false
+  workerd: false
+
 overrides:
   fast-xml-parser: ^5.8.0
   fast-xml-builder: ^1.2.0
