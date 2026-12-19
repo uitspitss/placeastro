@@ -57,8 +57,10 @@ const ctx = {
   props: {},
 } as unknown as ExecutionContext;
 
-function setup(catalogue: ImageCatalogue = createMemoryImageCatalogue(images)) {
-  const app = createApp(() => catalogue);
+function setup(
+  imageCatalogue: ImageCatalogue = createMemoryImageCatalogue(images),
+) {
+  const app = createApp(() => imageCatalogue);
 
   const send = (path: string, init?: RequestInit) =>
     app.fetch(new Request(`http://localhost${path}`, init), env, ctx);
@@ -145,7 +147,7 @@ describe('oRPC の天体の番号', () => {
   });
 
   it.each(['IC/434', 'M42', 'M/', '/42', ''])(
-    'getByKey は不正なキー "%s" を BAD_REQUEST にする',
+    'getByKey は不正な天体の番号 "%s" を BAD_REQUEST にする',
     async (key) => {
       const { rpc } = setup();
       const res = await rpc('getByKey', { key });
@@ -203,6 +205,24 @@ describe('画像カタログ', () => {
     });
     expect(created.status).toBe(200);
     expect(await (await send('/m/31')).text()).toBe(url);
+  });
+
+  it('小文字のカタログで create すると、大文字で登録される', async () => {
+    const { rpc } = setup(createMemoryImageCatalogue());
+    const created = await rpc('create', { ...orion, catalogue: 'm' });
+    expect(created.status).toBe(200);
+    expect(await rpc('list')).toMatchObject({
+      json: [{ catalogue: 'M', catalogueNumber: '42' }],
+    });
+  });
+
+  it('対応していないカタログの create は BAD_REQUEST になり、登録されない', async () => {
+    const { rpc } = setup(createMemoryImageCatalogue());
+    expect(await rpc('create', { ...orion, catalogue: 'IC' })).toMatchObject({
+      status: 400,
+      json: { code: 'BAD_REQUEST' },
+    });
+    expect(await rpc('list')).toEqual({ status: 200, json: [] });
   });
 
   it('保存先の障害で登録できないとき、create は定型文の 500 を返す', async () => {

@@ -1,12 +1,14 @@
-import { createPlaceImageSchema, getUploadUrlSchema } from '@placeastro/shared';
+import {
+  getUploadUrlSchema,
+  registerPlaceImageSchema,
+} from '@placeastro/shared';
 import { z } from 'zod';
-import { parseObjectNumber } from '../lib/object-number';
 import { unwrapOrThrow } from '../lib/result';
 import { getS3Client } from '../lib/s3';
 import { privateProcedure, publicProcedure } from '../orpc';
 import {
-  getPlaceImageByObjectNumber,
   getUploadUrl,
+  parseAndGetPlaceImage,
 } from '../services/place-image-service';
 
 export const placeImageRouter = {
@@ -21,15 +23,16 @@ export const placeImageRouter = {
     .handler(async ({ context, input }) => {
       const [catalogue = '', catalogueNumber = ''] = input.key.split('/');
       return unwrapOrThrow(
-        await parseObjectNumber(catalogue, catalogueNumber).asyncAndThen(
-          (objectNumber) =>
-            getPlaceImageByObjectNumber(context.imageCatalogue, objectNumber),
+        await parseAndGetPlaceImage(
+          context.imageCatalogue,
+          catalogue,
+          catalogueNumber,
         ),
       );
     }),
 
   create: privateProcedure
-    .input(createPlaceImageSchema.merge(z.object({ url: z.string().url() })))
+    .input(registerPlaceImageSchema)
     .handler(async ({ context, input }) => {
       return context.imageCatalogue.register(input);
     }),

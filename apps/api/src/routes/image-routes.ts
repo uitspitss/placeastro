@@ -4,13 +4,12 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ResultAsync, err, ok } from 'neverthrow';
-import { parseObjectNumber } from '../lib/object-number';
 import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
 import type { PlaceImage } from '../repositories/image-catalogue';
 import { deliverImage } from '../services/image-delivery';
-import { getPlaceImageByObjectNumber } from '../services/place-image-service';
+import { parseAndGetPlaceImage } from '../services/place-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
 
@@ -122,33 +121,30 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}/info`);
 
-  return parseObjectNumber(catalogue, catalogueNumber)
-    .asyncAndThen((objectNumber) =>
-      getPlaceImageByObjectNumber(c.get('imageCatalogue'), objectNumber),
-    )
-    .match(
-      (placeImage) =>
-        c.json(
-          {
-            credit: placeImage.credits,
-            sourceUrl: placeImage.sourceUrl,
-            name: `${placeImage.catalogue}${placeImage.catalogueNumber}`,
-          },
-          200,
-        ),
-      (error) => c.text(error.message, statusByErrorType[error.type]),
-    );
+  return parseAndGetPlaceImage(
+    c.get('imageCatalogue'),
+    catalogue,
+    catalogueNumber,
+  ).match(
+    (placeImage) =>
+      c.json(
+        {
+          credit: placeImage.credits,
+          sourceUrl: placeImage.sourceUrl,
+          name: `${placeImage.catalogue}${placeImage.catalogueNumber}`,
+        },
+        200,
+      ),
+    (error) => c.text(error.message, statusByErrorType[error.type]),
+  );
 });
 
-// GET /:catalogue/:catalogueNumber
 imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}`);
 
   return respondWithImage(
     c,
-    parseObjectNumber(catalogue, catalogueNumber).asyncAndThen((objectNumber) =>
-      getPlaceImageByObjectNumber(c.get('imageCatalogue'), objectNumber),
-    ),
+    parseAndGetPlaceImage(c.get('imageCatalogue'), catalogue, catalogueNumber),
   );
 });

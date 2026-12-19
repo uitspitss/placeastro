@@ -13,13 +13,15 @@ const MIGRATIONS = new URL(
   import.meta.url,
 ).pathname;
 
+const objectNumber = (catalogue: string, catalogueNumber: string) =>
+  objectNumberSchema.parse({ catalogue, catalogueNumber });
+
 const orion = {
-  catalogue: 'M',
-  catalogueNumber: '42',
+  ...objectNumber('M', '42'),
   url: 'https://img.example/orion.jpg',
   credits: 'NASA',
   sourceUrl: 'https://nasa.example/orion',
-} as const;
+};
 
 const placeImage = (id: string, createdAt: string): PlaceImage => ({
   ...orion,
@@ -30,17 +32,14 @@ const placeImage = (id: string, createdAt: string): PlaceImage => ({
   deletedAt: null,
 });
 
-const objectNumber = (catalogue: string, catalogueNumber: string) =>
-  objectNumberSchema.parse({ catalogue, catalogueNumber });
+type OpenImageCatalogue = (images?: PlaceImage[]) => Promise<ImageCatalogue>;
 
-type OpenCatalogue = (images?: PlaceImage[]) => Promise<ImageCatalogue>;
-
-function imageCatalogueContract(open: OpenCatalogue) {
+function imageCatalogueContract(open: OpenImageCatalogue) {
   it('登録した画像を天体の番号で検索できる', async () => {
-    const catalogue = await open();
-    await catalogue.register(orion);
+    const imageCatalogue = await open();
+    await imageCatalogue.register(orion);
     expect(
-      await catalogue.findByObjectNumber(objectNumber('M', '42')),
+      await imageCatalogue.findByObjectNumber(objectNumber('M', '42')),
     ).toMatchObject(orion);
   });
 
@@ -48,10 +47,10 @@ function imageCatalogueContract(open: OpenCatalogue) {
     ['カタログだけ', 'M', '43'],
     ['番号だけ', 'NGC', '42'],
   ])('%sが一致する画像は返さない', async (_, code, number) => {
-    const catalogue = await open();
-    await catalogue.register(orion);
+    const imageCatalogue = await open();
+    await imageCatalogue.register(orion);
     expect(
-      await catalogue.findByObjectNumber(objectNumber(code, number)),
+      await imageCatalogue.findByObjectNumber(objectNumber(code, number)),
     ).toBeUndefined();
   });
 
@@ -60,17 +59,17 @@ function imageCatalogueContract(open: OpenCatalogue) {
     const middle = placeImage('middle', '2024-01-01 00:00:01');
     const newest = placeImage('newest', '2024-01-02 00:00:00');
     // 保存した順とも、その逆とも違う並びにしておく
-    const catalogue = await open([middle, newest, oldest]);
-    expect(await catalogue.list()).toEqual([newest, middle, oldest]);
+    const imageCatalogue = await open([middle, newest, oldest]);
+    expect(await imageCatalogue.list()).toEqual([newest, middle, oldest]);
   });
 
   it('登録した画像には今の日時が付き、その位置に並ぶ', async () => {
     const past = placeImage('past', '2024-01-01 00:00:00');
     const future = placeImage('future', '2999-01-01 00:00:00');
-    const catalogue = await open([past, future]);
-    await catalogue.register(orion);
+    const imageCatalogue = await open([past, future]);
+    await imageCatalogue.register(orion);
 
-    const images = await catalogue.list();
+    const images = await imageCatalogue.list();
     expect(images.map(({ url }) => url)).toEqual([
       future.url,
       orion.url,

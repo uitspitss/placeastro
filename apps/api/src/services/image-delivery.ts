@@ -1,10 +1,8 @@
 import { Buffer } from 'node:buffer';
-import type { PlaceImageError } from '@placeastro/shared';
+import type { ImageNotFound } from '@placeastro/shared';
 import { type Result, ResultAsync, err, ok } from 'neverthrow';
 import { UpstreamError } from '../lib/upstream-error';
 import type { PlaceImage } from '../repositories/image-catalogue';
-
-type ImageNotFound = Extract<PlaceImageError, { type: 'NOT_FOUND' }>;
 
 /** URL のクエリーで受け取った文字列のまま扱う */
 type Dimensions = { width: string; height: string };

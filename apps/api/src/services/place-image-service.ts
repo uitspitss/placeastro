@@ -1,16 +1,19 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ObjectNumber, PlaceImageError } from '@placeastro/shared';
+import type {
+  ImageNotFound,
+  ObjectNumber,
+  PlaceImageError,
+} from '@placeastro/shared';
 import { ResultAsync, errAsync, okAsync } from 'neverthrow';
+import { parseObjectNumber } from '../lib/object-number';
 import type {
   ImageCatalogue,
   PlaceImage,
 } from '../repositories/image-catalogue';
 
-type ImageNotFound = Extract<PlaceImageError, { type: 'NOT_FOUND' }>;
-
-export function getPlaceImageByObjectNumber(
+function getPlaceImageByObjectNumber(
   imageCatalogue: ImageCatalogue,
   objectNumber: ObjectNumber,
 ): ResultAsync<PlaceImage, ImageNotFound> {
@@ -25,6 +28,16 @@ export function getPlaceImageByObjectNumber(
           type: 'NOT_FOUND',
           message: `Image not found: ${catalogue}/${catalogueNumber}`,
         }),
+  );
+}
+
+export function parseAndGetPlaceImage(
+  imageCatalogue: ImageCatalogue,
+  catalogue: string,
+  catalogueNumber: string,
+): ResultAsync<PlaceImage, PlaceImageError> {
+  return parseObjectNumber(catalogue, catalogueNumber).asyncAndThen(
+    (objectNumber) => getPlaceImageByObjectNumber(imageCatalogue, objectNumber),
   );
 }
 

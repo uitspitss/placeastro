@@ -1,11 +1,11 @@
 import { placeImages } from '@placeastro/database';
-import { catalogueSchema } from '@placeastro/shared';
+import { objectNumberSchema } from '@placeastro/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import type { ImageCatalogue, PlaceImage } from './image-catalogue';
 
 function toPlaceImage(row: typeof placeImages.$inferSelect): PlaceImage {
-  return { ...row, catalogue: catalogueSchema.parse(row.catalogue) };
+  return { ...row, ...objectNumberSchema.parse(row) };
 }
 
 export function createD1ImageCatalogue(d1: D1Database): ImageCatalogue {

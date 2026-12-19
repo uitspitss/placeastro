@@ -6,3 +6,5 @@ export const placeImageErrorSchema = z.discriminatedUnion('type', [
 ]);
 
 export type PlaceImageError = z.infer<typeof placeImageErrorSchema>;
+
+export type ImageNotFound = Extract<PlaceImageError, { type: 'NOT_FOUND' }>;
