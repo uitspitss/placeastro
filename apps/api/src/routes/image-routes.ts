@@ -57,16 +57,10 @@ function buildImgixParams(
   return p;
 }
 
-function errorToStatus(error: PlaceImageError): ContentfulStatusCode {
-  switch (error.type) {
-    case 'INVALID_KEY':
-      return 400;
-    case 'NOT_FOUND':
-      return 404;
-    default:
-      return 500;
-  }
-}
+const statusByErrorType = {
+  INVALID_KEY: 400,
+  NOT_FOUND: 404,
+} as const satisfies Record<PlaceImageError['type'], ContentfulStatusCode>;
 
 export const imageRoutes = new Hono<HonoEnv>();
 
@@ -92,7 +86,7 @@ imageRoutes.get('/random', edgeCache, async (c) => {
   const h = c.req.query('h') ?? '400';
 
   const db = drizzle(c.env.DB);
-  return listPlaceImages(db)
+  return ResultAsync.fromSafePromise(listPlaceImages(db))
     .andThen((images) => {
       const image = images[Math.floor(Math.random() * images.length)];
       return image
@@ -123,7 +117,7 @@ imageRoutes.get('/random', edgeCache, async (c) => {
         new Response(await res.arrayBuffer(), {
           headers: { 'Content-Type': contentType },
         }),
-      (error) => c.text(error.message, errorToStatus(error)),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
     );
 });
 
@@ -144,7 +138,7 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
         },
         200,
       ),
-    (error) => c.text(error.message, errorToStatus(error)),
+    (error) => c.text(error.message, statusByErrorType[error.type]),
   );
 });
 
@@ -180,6 +174,6 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, async (c) => {
         new Response(await res.arrayBuffer(), {
           headers: { 'Content-Type': contentType },
         }),
-      (error) => c.text(error.message, errorToStatus(error)),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
     );
 });

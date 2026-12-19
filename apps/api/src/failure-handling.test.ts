@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import app from './index';
+
+const D1_FAILURE = 'D1_ERROR: no such table: place_images';
+
+function d1Stub(query: () => Promise<unknown[][]>) {
+  const statement = { bind: () => statement, raw: query };
+  return { prepare: () => statement };
+}
+
+const failingD1 = () =>
+  d1Stub(async () => {
+    throw new Error(D1_FAILURE);
+  });
+
+const emptyD1 = () => d1Stub(async () => []);
+
+/** Sentry SDK はモックせず、外へ出ていく envelope を fetch で受けて数える */
+function setup(db: unknown) {
+  const envelopes: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes('sentry.example')) {
+        envelopes.push(await new Response(init?.body).text());
+      }
+      return new Response('{}');
+    },
+  );
+
+  const env = {
+    DB: db,
+    SENTRY_DSN: 'https://key@sentry.example/1',
+    CORS_ORIGIN: 'http://localhost:3000',
+    UMAMI_HOST: 'https://umami.example',
+    UMAMI_WEBSITE_ID: 'website',
+  } as unknown as Cloudflare.Env;
+
+  const send = async (path: string, init?: RequestInit) => {
+    const pending: Promise<unknown>[] = [];
+    const ctx = {
+      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+      passThroughOnException: () => {},
+      props: {},
+    } as unknown as ExecutionContext;
+    const res = await app.fetch(
+      new Request(`http://localhost${path}`, init),
+      env,
+      ctx,
+    );
+    const body = await res.text();
+    // 待っている間に flush などが waitUntil を積み足す
+    for (let i = 0; i < pending.length; i++) await pending[i];
+    return { status: res.status, body };
+  };
+
+  const rpc = (procedure: string, input?: unknown) =>
+    send(`/api/rpc/placeImages/${procedure}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ json: input }),
+    });
+
+  const sentryErrors = () =>
+    envelopes.filter((envelope) => envelope.includes('"type":"event"'));
+
+  return { send, rpc, sentryErrors };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('画像ルートの失敗', () => {
+  it.each(['/m/42', '/random', '/m/42/info'])(
+    'D1 が失敗すると %s は定型文の 500 を返し、Sentry に 1 回だけ記録する',
+    async (path) => {
+      const { send, sentryErrors } = setup(failingD1());
+      const res = await send(path);
+      expect(res).toEqual({ status: 500, body: 'Internal Server Error' });
+      expect(sentryErrors()).toHaveLength(1);
+      expect(sentryErrors()[0]).toContain(D1_FAILURE);
+    },
+  );
+});
+
+describe('oRPC の失敗', () => {
+  it.each([
+    ['list', undefined],
+    ['getByKey', { key: 'M/42' }],
+  ] as const)(
+    'D1 が失敗すると %s は定型文の INTERNAL_SERVER_ERROR を返し、Sentry に 1 回だけ記録する',
+    async (procedure, input) => {
+      const { rpc, sentryErrors } = setup(failingD1());
+      const res = await rpc(procedure, input);
+      expect(res.status).toBe(500);
+      expect(JSON.parse(res.body).json).toMatchObject({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Internal server error',
+      });
+      expect(res.body).not.toMatch(/select|place_images|D1_ERROR/);
+      expect(sentryErrors()).toHaveLength(1);
+      expect(sentryErrors()[0]).toContain(D1_FAILURE);
+    },
+  );
+});
+
+describe('想定内の失敗は Sentry に記録しない', () => {
+  it.each([
+    ['登録がない画像', '/m/42', 404],
+    ['登録がない画像の情報', '/m/42/info', 404],
+    ['1 枚も登録がないときのランダム', '/random', 404],
+    ['対応していないカタログ', '/ic/434', 400],
+  ])('%s（%s）は %i を返す', async (_, path, status) => {
+    const { send, sentryErrors } = setup(emptyD1());
+    expect((await send(path)).status).toBe(status);
+    expect(sentryErrors()).toHaveLength(0);
+  });
+
+  it.each([
+    ['登録がない', 'getByKey', { key: 'M/42' }, 'NOT_FOUND'],
+    ['番号が不正', 'getByKey', { key: 'IC/434' }, 'BAD_REQUEST'],
+    ['未認証', 'getUploadUrl', { key: 'M/uuid' }, 'UNAUTHORIZED'],
+  ])('oRPC の%s（%s %o）は %s を返す', async (_, procedure, input, code) => {
+    const { rpc, sentryErrors } = setup(emptyD1());
+    const res = await rpc(procedure, input);
+    expect(JSON.parse(res.body).json.code).toBe(code);
+    expect(sentryErrors()).toHaveLength(0);
+  });
+});

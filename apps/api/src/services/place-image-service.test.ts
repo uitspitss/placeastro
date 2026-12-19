@@ -98,35 +98,33 @@ describe('getPlaceImageByKey', () => {
 });
 
 describe('createPlaceImage', () => {
-  it('正常な入力で Ok を返す', async () => {
-    const db = makeMockDb();
-    const result = await createPlaceImage(db, {
-      catalogue: 'M',
-      catalogueNumber: '42',
-      credits: 'NASA',
-      sourceUrl: 'https://nasa.gov',
-      url: 'https://example.com/img.jpg',
-    });
-    expect(result.isOk()).toBe(true);
+  it('正常な入力で登録が完了する', async () => {
+    await expect(
+      createPlaceImage(makeMockDb(), {
+        catalogue: 'M',
+        catalogueNumber: '42',
+        credits: 'NASA',
+        sourceUrl: 'https://nasa.gov',
+        url: 'https://example.com/img.jpg',
+      }),
+    ).resolves.toBeUndefined();
   });
 
-  it('DB エラー時は DB_ERROR を返す', async () => {
+  it('DB の障害は値にせず throw する', async () => {
     const db = {
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockRejectedValue(new Error('constraint violation')),
       }),
     } as unknown as DrizzleD1Database;
-    const result = await createPlaceImage(db, {
-      catalogue: 'M',
-      catalogueNumber: '42',
-      credits: 'NASA',
-      sourceUrl: 'https://nasa.gov',
-      url: 'https://example.com/img.jpg',
-    });
-    expect(result.isErr()).toBe(true);
-    if (result.isErr()) {
-      expect(result.error.type).toBe('DB_ERROR');
-    }
+    await expect(
+      createPlaceImage(db, {
+        catalogue: 'M',
+        catalogueNumber: '42',
+        credits: 'NASA',
+        sourceUrl: 'https://nasa.gov',
+        url: 'https://example.com/img.jpg',
+      }),
+    ).rejects.toThrow('constraint violation');
   });
 });
 
@@ -137,24 +135,18 @@ describe('getUploadUrl', () => {
 
   it('正常時は uploadUrl と imgixUrl を返す', async () => {
     mockedGetSignedUrl.mockResolvedValue('https://signed-url.example.com');
-    const result = await getUploadUrl(mockS3, bucket, imgixHostname, {
-      key: 'M/test-uuid',
+    await expect(
+      getUploadUrl(mockS3, bucket, imgixHostname, { key: 'M/test-uuid' }),
+    ).resolves.toEqual({
+      uploadUrl: 'https://signed-url.example.com',
+      imgixUrl: 'https://img.example.com/M/test-uuid',
     });
-    expect(result.isOk()).toBe(true);
-    if (result.isOk()) {
-      expect(result.value.uploadUrl).toBe('https://signed-url.example.com');
-      expect(result.value.imgixUrl).toBe('https://img.example.com/M/test-uuid');
-    }
   });
 
-  it('S3 エラー時は S3_ERROR を返す', async () => {
+  it('S3 の障害は値にせず throw する', async () => {
     mockedGetSignedUrl.mockRejectedValue(new Error('S3 failure'));
-    const result = await getUploadUrl(mockS3, bucket, imgixHostname, {
-      key: 'M/test-uuid',
-    });
-    expect(result.isErr()).toBe(true);
-    if (result.isErr()) {
-      expect(result.error.type).toBe('S3_ERROR');
-    }
+    await expect(
+      getUploadUrl(mockS3, bucket, imgixHostname, { key: 'M/test-uuid' }),
+    ).rejects.toThrow('S3 failure');
   });
 });

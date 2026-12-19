@@ -1,6 +1,6 @@
-import { onError } from '@orpc/server';
+import { ORPCError, onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import { sentry } from '@sentry/hono/cloudflare';
+import { captureException, sentry } from '@sentry/hono/cloudflare';
 import { Hono } from 'hono';
 import { contextStorage } from 'hono/context-storage';
 import { cors } from 'hono/cors';
@@ -21,6 +21,10 @@ const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
     onError((error) => {
       console.error('[oRPC error]', error);
+      // oRPC は例外を自分で応答に変えるので、Sentry のミドルウェアまで届かない
+      if (!(error instanceof ORPCError) || error.status >= 500) {
+        captureException(error);
+      }
     }),
   ],
 });
