@@ -15,6 +15,7 @@ import {
   redactEvent,
   redactTransaction,
 } from './lib/redact-query-params';
+import { UpstreamError } from './lib/upstream-error';
 import type { HonoEnv } from './orpc';
 import type { ImageCatalogue } from './repositories/image-catalogue';
 import { placeImageRouter } from './routers/place-image-router';
@@ -65,6 +66,7 @@ export function createApp(
   // Hono の既定のハンドラーはエラーを丸ごと console に出し、SQL の値まで残る
   app.onError((error, c) => {
     console.error(describeError(error));
+    if (error instanceof UpstreamError) return c.text('Bad Gateway', 502);
     return c.text('Internal Server Error', 500);
   });
 
