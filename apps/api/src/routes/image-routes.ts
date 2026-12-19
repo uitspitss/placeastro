@@ -5,10 +5,11 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ResultAsync, err, ok } from 'neverthrow';
+import { parseObjectNumber } from '../lib/object-number';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
 import {
-  getPlaceImageByKey,
+  getPlaceImageByObjectNumber,
   listPlaceImages,
 } from '../services/place-image-service';
 
@@ -58,7 +59,7 @@ function buildImgixParams(
 }
 
 const statusByErrorType = {
-  INVALID_KEY: 400,
+  INVALID_OBJECT_NUMBER: 400,
   NOT_FOUND: 404,
 } as const satisfies Record<PlaceImageError['type'], ContentfulStatusCode>;
 
@@ -125,21 +126,24 @@ imageRoutes.get('/random', edgeCache, async (c) => {
 imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}/info`);
-  const upper = catalogue.toUpperCase();
 
   const db = drizzle(c.env.DB);
-  return getPlaceImageByKey(db, `${upper}/${catalogueNumber}`).match(
-    (placeImage) =>
-      c.json(
-        {
-          credit: placeImage.credits,
-          sourceUrl: placeImage.sourceUrl,
-          name: `${placeImage.catalogue}${placeImage.catalogueNumber}`,
-        },
-        200,
-      ),
-    (error) => c.text(error.message, statusByErrorType[error.type]),
-  );
+  return parseObjectNumber(catalogue, catalogueNumber)
+    .asyncAndThen((objectNumber) =>
+      getPlaceImageByObjectNumber(db, objectNumber),
+    )
+    .match(
+      (placeImage) =>
+        c.json(
+          {
+            credit: placeImage.credits,
+            sourceUrl: placeImage.sourceUrl,
+            name: `${placeImage.catalogue}${placeImage.catalogueNumber}`,
+          },
+          200,
+        ),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
+    );
 });
 
 // GET /:catalogue/:catalogueNumber — proxy image from imgix
@@ -149,10 +153,11 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, async (c) => {
   const w = c.req.query('w') ?? '400';
   const h = c.req.query('h') ?? '400';
 
-  const upper = catalogue.toUpperCase();
-
   const db = drizzle(c.env.DB);
-  return getPlaceImageByKey(db, `${upper}/${catalogueNumber}`)
+  return parseObjectNumber(catalogue, catalogueNumber)
+    .asyncAndThen((objectNumber) =>
+      getPlaceImageByObjectNumber(db, objectNumber),
+    )
     .andThen((placeImage) => {
       const imgixParams = buildImgixParams(w, h, placeImage.credits);
       return ResultAsync.fromSafePromise<Response, PlaceImageError>(

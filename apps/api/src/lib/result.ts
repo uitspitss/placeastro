@@ -4,7 +4,7 @@ import type { Result } from 'neverthrow';
 
 const orpcCodeMap = {
   NOT_FOUND: 'NOT_FOUND',
-  INVALID_KEY: 'BAD_REQUEST',
+  INVALID_OBJECT_NUMBER: 'BAD_REQUEST',
 } as const satisfies Record<PlaceImageError['type'], string>;
 
 export function unwrapOrThrow<T>(result: Result<T, PlaceImageError>): T {

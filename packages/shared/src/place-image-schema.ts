@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { objectNumberSchema } from './object-number';
 
 export const createPlaceImageSchema = z.object({
-  catalogue: z.enum(['M', 'NGC']),
-  catalogueNumber: z.string().min(1),
+  ...objectNumberSchema.shape,
   credits: z.string().min(1),
   sourceUrl: z.string().url(),
 });

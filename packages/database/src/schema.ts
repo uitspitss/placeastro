@@ -8,7 +8,7 @@ export const placeImages = sqliteTable(
     url: text().notNull(),
     credits: text().notNull(),
     sourceUrl: text('source_url').notNull(),
-    catalogue: text().$type<'M' | 'NGC'>().notNull(),
+    catalogue: text().notNull(),
     catalogueNumber: text('catalogue_number').notNull(),
     ...timestamps,
   },

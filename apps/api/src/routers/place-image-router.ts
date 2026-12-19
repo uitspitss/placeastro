@@ -1,11 +1,12 @@
 import { createPlaceImageSchema, getUploadUrlSchema } from '@placeastro/shared';
 import { z } from 'zod';
+import { parseObjectNumber } from '../lib/object-number';
 import { unwrapOrThrow } from '../lib/result';
 import { getS3Client } from '../lib/s3';
 import { privateProcedure, publicProcedure } from '../orpc';
 import {
   createPlaceImage,
-  getPlaceImageByKey,
+  getPlaceImageByObjectNumber,
   getUploadUrl,
   listPlaceImages,
 } from '../services/place-image-service';
@@ -20,7 +21,13 @@ export const placeImageRouter = {
   getByKey: publicProcedure
     .input(z.object({ key: z.string() }))
     .handler(async ({ context, input }) => {
-      return unwrapOrThrow(await getPlaceImageByKey(context.db, input.key));
+      const [catalogue = '', catalogueNumber = ''] = input.key.split('/');
+      return unwrapOrThrow(
+        await parseObjectNumber(catalogue, catalogueNumber).asyncAndThen(
+          (objectNumber) =>
+            getPlaceImageByObjectNumber(context.db, objectNumber),
+        ),
+      );
     }),
 
   create: privateProcedure
