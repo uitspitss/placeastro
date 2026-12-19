@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from './index';
 
 const D1_FAILURE = 'D1_ERROR: no such table: place_images';
@@ -15,9 +15,21 @@ const failingD1 = () =>
 
 const emptyD1 = () => d1Stub(async () => []);
 
+/** console に渡された値を、Error の cause や独自プロパティまで含めて文字列にする */
+function dump(value: unknown): string {
+  if (!(value instanceof Error)) return JSON.stringify(value) ?? '';
+  return [value.stack, JSON.stringify(value), dump(value.cause)].join('\n');
+}
+
 /** Sentry SDK はモックせず、外へ出ていく envelope を fetch で受けて数える */
 function setup(db: unknown) {
   const envelopes: string[] = [];
+  const logs: string[] = [];
+  for (const level of ['log', 'info', 'warn', 'error'] as const) {
+    vi.spyOn(console, level).mockImplementation((...args) => {
+      logs.push(args.map(dump).join(' '));
+    });
+  }
   vi.stubGlobal(
     'fetch',
     async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,7 +77,24 @@ function setup(db: unknown) {
   const sentryErrors = () =>
     envelopes.filter((envelope) => envelope.includes('"type":"event"'));
 
-  return { send, rpc, sentryErrors, envelopes };
+  const signIn = (email: string, password: string) =>
+    send('/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      body: JSON.stringify({ email, password }),
+    });
+
+  return {
+    send,
+    rpc,
+    signIn,
+    sentryErrors,
+    sent: () => envelopes.join('\n'),
+    logged: () => logs.join('\n'),
+  };
 }
 
 async function signedSessionCookie(token: string, secret: string) {
@@ -89,6 +118,7 @@ async function signedSessionCookie(token: string, secret: string) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe('画像ルートの失敗', () => {
@@ -125,24 +155,52 @@ describe('oRPC の失敗', () => {
   );
 });
 
-describe('Sentry に送る内容', () => {
-  it('セッションの検索に失敗しても、セッショントークンを送らない', async () => {
-    const secret = 'test-secret-test-secret-test-secret';
-    const token = 'SESSIONTOKENSESSIONTOKENSESSION1';
-    vi.stubEnv('BETTER_AUTH_SECRET', secret);
-    const { rpc, sentryErrors, envelopes } = setup(failingD1());
+describe('Sentry とログに秘密を出さない', () => {
+  const SECRET = 'test-secret-test-secret-test-secret';
+  const TOKEN = 'SESSIONTOKENSESSIONTOKENSESSION1';
+  const EMAIL = 'someone@private.example';
+  const PASSWORD = 'correct-horse-battery';
+
+  beforeEach(() => vi.stubEnv('BETTER_AUTH_SECRET', SECRET));
+
+  it('セッションの検索に失敗しても、トークンを出さない', async () => {
+    const { rpc, sentryErrors, sent, logged } = setup(failingD1());
 
     const res = await rpc(
       'getUploadUrl',
       { key: 'M/uuid' },
-      await signedSessionCookie(token, secret),
+      await signedSessionCookie(TOKEN, SECRET),
     );
 
     expect(res.status).toBe(500);
     expect(sentryErrors()).toHaveLength(1);
     // SQL は調査に要るので残す。これでトークンを使う検索まで進んだことも分かる
     expect(sentryErrors()[0]).toContain('from \\"sessions\\"');
-    expect(envelopes.join('\n')).not.toContain(token);
+    expect(logged()).toContain(D1_FAILURE);
+    expect(sent()).not.toContain(TOKEN);
+    expect(logged()).not.toContain(TOKEN);
+  });
+
+  // 障害がなくても、トランザクションの記録は毎回送られる
+  it('サインインの入力を Sentry に送らない', async () => {
+    const { signIn, sent } = setup(emptyD1());
+    const res = await signIn(EMAIL, PASSWORD);
+    expect(res.status).toBe(401);
+    expect(sent()).toContain('/api/auth/');
+    expect(sent()).not.toContain(PASSWORD);
+    expect(sent()).not.toContain(EMAIL);
+  });
+
+  it('サインイン中に D1 が失敗すると Sentry に 1 回だけ記録し、入力を出さない', async () => {
+    const { signIn, sentryErrors, sent, logged } = setup(failingD1());
+    const res = await signIn(EMAIL, PASSWORD);
+    expect(res).toEqual({ status: 500, body: 'Internal Server Error' });
+    expect(sentryErrors()).toHaveLength(1);
+    expect(logged()).toContain(D1_FAILURE);
+    for (const output of [sent(), logged()]) {
+      expect(output).not.toContain(PASSWORD);
+      expect(output).not.toContain(EMAIL);
+    }
   });
 });
 
