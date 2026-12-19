@@ -105,6 +105,20 @@
 - `@placeastro/ui` は `apps/web` から参照可能
 - `@placeastro/api` の型は `apps/web` から `import type` でのみ参照する
 
+## Agent skills
+
+### Issue tracker
+
+Issue と仕様は GitHub Issues（`uitspitss/placeastro`）で管理する。`docs/agents/issue-tracker.md` を参照。
+
+### Triage labels
+
+デフォルトの5ラベル（`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`）を使う。`docs/agents/triage-labels.md` を参照。
+
+### Domain docs
+
+single-context（ルートの `GLOSSARY.md` と `docs/adr/`）。`docs/agents/domain.md` を参照。
+
 <!-- BEGIN:turborepo-agent-rules -->
 
 # This is NOT the Turborepo you know
