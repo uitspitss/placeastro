@@ -24,10 +24,10 @@ describe('unwrapOrThrow', () => {
     }
   });
 
-  it('INVALID_KEY エラーは ORPCError BAD_REQUEST を throw', () => {
+  it('INVALID_OBJECT_NUMBER エラーは ORPCError BAD_REQUEST を throw', () => {
     const result = err<string, PlaceImageError>({
-      type: 'INVALID_KEY',
-      message: 'Bad key',
+      type: 'INVALID_OBJECT_NUMBER',
+      message: 'Bad object number',
     });
     expect(() => unwrapOrThrow(result)).toThrow(ORPCError);
     try {

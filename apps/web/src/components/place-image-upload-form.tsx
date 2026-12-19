@@ -6,7 +6,7 @@ import '@uppy/dashboard/dist/style.min.css';
 import { client } from '@/lib/client';
 import { placeImageQueries } from '@/lib/place-image-queries';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createPlaceImageSchema } from '@placeastro/shared';
+import { catalogues, createPlaceImageSchema } from '@placeastro/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -115,8 +115,11 @@ export function PlaceImageUploadForm() {
             {...form.register('catalogue')}
           >
             <option value="">Select catalogue</option>
-            <option value="M">Messier (M)</option>
-            <option value="NGC">NGC</option>
+            {catalogues.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
           </select>
           {form.formState.errors.catalogue?.message && (
             <p className="text-xs text-destructive">

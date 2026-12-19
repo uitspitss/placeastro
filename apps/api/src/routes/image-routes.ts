@@ -1,64 +1,63 @@
 import type { PlaceImageError } from '@placeastro/shared';
-import { drizzle } from 'drizzle-orm/d1';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ResultAsync, err, ok } from 'neverthrow';
+import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
-import {
-  getPlaceImageByKey,
-  listPlaceImages,
-} from '../services/place-image-service';
+import type { PlaceImage } from '../repositories/image-catalogue';
+import { deliverImage } from '../services/image-delivery';
+import { parseAndGetPlaceImage } from '../services/place-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
 
-const edgeCache = createMiddleware<HonoEnv>(async (c, next) => {
+const openEdgeCache = () => (caches as unknown as { default: Cache }).default;
+
+// キャッシュは補助なので、失敗しても配信を続ける
+const logCacheFailure = (error: unknown) => {
+  console.error('[edge cache]', describeError(error));
+};
+
+async function readCache(key: Request): Promise<Response | undefined> {
   try {
-    const cache = (caches as unknown as { default: Cache }).default;
-    const cacheKey = new Request(c.req.url, { method: 'GET' });
+    return await openEdgeCache().match(key);
+  } catch (error) {
+    logCacheFailure(error);
+  }
+}
 
-    const cached = await cache.match(cacheKey);
-    if (cached) {
-      return new Response(cached.body, cached);
-    }
+async function writeCache(key: Request, response: Response): Promise<void> {
+  try {
+    const cachedResponse = new Response(response.body, response);
+    cachedResponse.headers.set(
+      'Cache-Control',
+      `public, s-maxage=${CACHE_TTL_SECONDS}`,
+    );
+    await openEdgeCache().put(key, cachedResponse);
+  } catch (error) {
+    logCacheFailure(error);
+  }
+}
 
-    await next();
+const edgeCache = createMiddleware<HonoEnv>(async (c, next) => {
+  const cacheKey = new Request(c.req.url, { method: 'GET' });
 
-    if (c.res.ok) {
-      const response = c.res.clone();
-      const cachedResponse = new Response(response.body, response);
-      cachedResponse.headers.set(
-        'Cache-Control',
-        `public, s-maxage=${CACHE_TTL_SECONDS}`,
-      );
-      c.executionCtx.waitUntil(cache.put(cacheKey, cachedResponse));
-    }
-  } catch {
-    await next();
+  const cached = await readCache(cacheKey);
+  if (cached) {
+    return new Response(cached.body, cached);
+  }
+
+  await next();
+
+  if (c.res.ok) {
+    c.executionCtx.waitUntil(writeCache(cacheKey, c.res.clone()));
   }
 });
 
-function buildImgixParams(
-  w: string,
-  h: string,
-  credits: string,
-): URLSearchParams {
-  const p = new URLSearchParams();
-  p.append('txt64', btoa(`credit: ${credits}`));
-  p.append('txt-color', 'FFFFFF');
-  p.append('txt-shad', '5');
-  p.append('txt-fit', 'max');
-  p.append('fit', 'fillmax');
-  p.append('fill', 'blur');
-  p.append('w', w);
-  p.append('h', h);
-  return p;
-}
-
 const statusByErrorType = {
-  INVALID_KEY: 400,
+  INVALID_OBJECT_NUMBER: 400,
   NOT_FOUND: 404,
 } as const satisfies Record<PlaceImageError['type'], ContentfulStatusCode>;
 
@@ -79,56 +78,54 @@ function sendTracking(c: Context<HonoEnv, any>, url: string) {
   );
 }
 
-// GET /random — must be registered before /:catalogue/:catalogueNumber
-imageRoutes.get('/random', edgeCache, async (c) => {
-  sendTracking(c, '/random');
-  const w = c.req.query('w') ?? '400';
-  const h = c.req.query('h') ?? '400';
-
-  const db = drizzle(c.env.DB);
-  return ResultAsync.fromSafePromise(listPlaceImages(db))
-    .andThen((images) => {
-      const image = images[Math.floor(Math.random() * images.length)];
-      return image
-        ? ok(image)
-        : err<never, PlaceImageError>({
-            type: 'NOT_FOUND',
-            message: 'Not found images',
-          });
-    })
-    .andThen((placeImage) => {
-      const imgixParams = buildImgixParams(w, h, placeImage.credits);
-      return ResultAsync.fromSafePromise<Response, PlaceImageError>(
-        fetch(`${placeImage.url}?${imgixParams.toString()}`),
-      ).andThen((res) => {
-        const contentType = res.ok ? res.headers.get('Content-Type') : null;
-        return contentType
-          ? ok({ res, contentType })
-          : err<never, PlaceImageError>({
-              type: 'NOT_FOUND',
-              message: res.ok
-                ? 'Not found content type'
-                : `Upstream error: ${res.status}`,
-            });
-      });
-    })
+function respondWithImage(
+  c: Context<HonoEnv>,
+  selected: ResultAsync<PlaceImage, PlaceImageError>,
+) {
+  return selected
+    .andThen((image) =>
+      deliverImage(image, {
+        width: c.req.query('w') ?? '400',
+        height: c.req.query('h') ?? '400',
+      }),
+    )
     .match(
-      async ({ res, contentType }) =>
-        new Response(await res.arrayBuffer(), {
-          headers: { 'Content-Type': contentType },
-        }),
+      ({ body, contentType }) =>
+        new Response(body, { headers: { 'Content-Type': contentType } }),
       (error) => c.text(error.message, statusByErrorType[error.type]),
     );
+}
+
+// GET /random — must be registered before /:catalogue/:catalogueNumber
+imageRoutes.get('/random', edgeCache, (c) => {
+  sendTracking(c, '/random');
+
+  return respondWithImage(
+    c,
+    ResultAsync.fromSafePromise(c.get('imageCatalogue').list()).andThen(
+      (images) => {
+        const image = images[Math.floor(Math.random() * images.length)];
+        return image
+          ? ok(image)
+          : err<never, PlaceImageError>({
+              type: 'NOT_FOUND',
+              message: 'Not found images',
+            });
+      },
+    ),
+  );
 });
 
 // GET /:catalogue/:catalogueNumber/info
 imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}/info`);
-  const upper = catalogue.toUpperCase();
 
-  const db = drizzle(c.env.DB);
-  return getPlaceImageByKey(db, `${upper}/${catalogueNumber}`).match(
+  return parseAndGetPlaceImage(
+    c.get('imageCatalogue'),
+    catalogue,
+    catalogueNumber,
+  ).match(
     (placeImage) =>
       c.json(
         {
@@ -142,38 +139,12 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
   );
 });
 
-// GET /:catalogue/:catalogueNumber — proxy image from imgix
-imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, async (c) => {
+imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}`);
-  const w = c.req.query('w') ?? '400';
-  const h = c.req.query('h') ?? '400';
 
-  const upper = catalogue.toUpperCase();
-
-  const db = drizzle(c.env.DB);
-  return getPlaceImageByKey(db, `${upper}/${catalogueNumber}`)
-    .andThen((placeImage) => {
-      const imgixParams = buildImgixParams(w, h, placeImage.credits);
-      return ResultAsync.fromSafePromise<Response, PlaceImageError>(
-        fetch(`${placeImage.url}?${imgixParams.toString()}`),
-      ).andThen((res) => {
-        const contentType = res.ok ? res.headers.get('Content-Type') : null;
-        return contentType
-          ? ok({ res, contentType })
-          : err<never, PlaceImageError>({
-              type: 'NOT_FOUND',
-              message: res.ok
-                ? 'Not found content type'
-                : `Upstream error: ${res.status}`,
-            });
-      });
-    })
-    .match(
-      async ({ res, contentType }) =>
-        new Response(await res.arrayBuffer(), {
-          headers: { 'Content-Type': contentType },
-        }),
-      (error) => c.text(error.message, statusByErrorType[error.type]),
-    );
+  return respondWithImage(
+    c,
+    parseAndGetPlaceImage(c.get('imageCatalogue'), catalogue, catalogueNumber),
+  );
 });
