@@ -1,1 +1,1 @@
-export type { AppRouter } from './index';
+export type { AppRouter } from './app';

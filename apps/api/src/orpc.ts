@@ -2,11 +2,12 @@
 /// <reference path="./types/sentry-env.d.ts" />
 
 import { os, ORPCError } from '@orpc/server';
-import { drizzle } from 'drizzle-orm/d1';
 import { createAuth } from './lib/auth';
+import type { ImageCatalogue } from './repositories/image-catalogue';
 
 type InitialContext = {
   env: Cloudflare.Env;
+  imageCatalogue: ImageCatalogue;
   request: Request;
 };
 
@@ -14,15 +15,11 @@ export type HonoEnv = {
   Bindings: Cloudflare.Env;
   Variables: {
     auth: ReturnType<typeof createAuth>;
+    imageCatalogue: ImageCatalogue;
   };
 };
 
 const base = os.$context<InitialContext>();
-
-const databaseMiddleware = base.middleware(async ({ context, next }) => {
-  const db = drizzle(context.env.DB);
-  return next({ context: { db } });
-});
 
 const authMiddleware = base.middleware(async ({ context, next }) => {
   const auth = createAuth();
@@ -37,5 +34,5 @@ const authMiddleware = base.middleware(async ({ context, next }) => {
   });
 });
 
-export const publicProcedure = base.use(databaseMiddleware);
+export const publicProcedure = base;
 export const privateProcedure = publicProcedure.use(authMiddleware);

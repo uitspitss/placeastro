@@ -5,17 +5,15 @@ import { unwrapOrThrow } from '../lib/result';
 import { getS3Client } from '../lib/s3';
 import { privateProcedure, publicProcedure } from '../orpc';
 import {
-  createPlaceImage,
   getPlaceImageByObjectNumber,
   getUploadUrl,
-  listPlaceImages,
 } from '../services/place-image-service';
 
 export const placeImageRouter = {
   health: publicProcedure.handler(async () => 'OK' as const),
 
   list: publicProcedure.handler(async ({ context }) => {
-    return listPlaceImages(context.db);
+    return context.imageCatalogue.list();
   }),
 
   getByKey: publicProcedure
@@ -25,7 +23,7 @@ export const placeImageRouter = {
       return unwrapOrThrow(
         await parseObjectNumber(catalogue, catalogueNumber).asyncAndThen(
           (objectNumber) =>
-            getPlaceImageByObjectNumber(context.db, objectNumber),
+            getPlaceImageByObjectNumber(context.imageCatalogue, objectNumber),
         ),
       );
     }),
@@ -33,7 +31,7 @@ export const placeImageRouter = {
   create: privateProcedure
     .input(createPlaceImageSchema.merge(z.object({ url: z.string().url() })))
     .handler(async ({ context, input }) => {
-      return createPlaceImage(context.db, input);
+      return context.imageCatalogue.register(input);
     }),
 
   getUploadUrl: privateProcedure

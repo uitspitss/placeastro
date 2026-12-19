@@ -1,5 +1,4 @@
 import type { PlaceImageError } from '@placeastro/shared';
-import { drizzle } from 'drizzle-orm/d1';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -8,10 +7,7 @@ import { ResultAsync, err, ok } from 'neverthrow';
 import { parseObjectNumber } from '../lib/object-number';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
-import {
-  getPlaceImageByObjectNumber,
-  listPlaceImages,
-} from '../services/place-image-service';
+import { getPlaceImageByObjectNumber } from '../services/place-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
 
@@ -86,8 +82,7 @@ imageRoutes.get('/random', edgeCache, async (c) => {
   const w = c.req.query('w') ?? '400';
   const h = c.req.query('h') ?? '400';
 
-  const db = drizzle(c.env.DB);
-  return ResultAsync.fromSafePromise(listPlaceImages(db))
+  return ResultAsync.fromSafePromise(c.get('imageCatalogue').list())
     .andThen((images) => {
       const image = images[Math.floor(Math.random() * images.length)];
       return image
@@ -127,10 +122,9 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/${catalogue}/${catalogueNumber}/info`);
 
-  const db = drizzle(c.env.DB);
   return parseObjectNumber(catalogue, catalogueNumber)
     .asyncAndThen((objectNumber) =>
-      getPlaceImageByObjectNumber(db, objectNumber),
+      getPlaceImageByObjectNumber(c.get('imageCatalogue'), objectNumber),
     )
     .match(
       (placeImage) =>
@@ -153,10 +147,9 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, async (c) => {
   const w = c.req.query('w') ?? '400';
   const h = c.req.query('h') ?? '400';
 
-  const db = drizzle(c.env.DB);
   return parseObjectNumber(catalogue, catalogueNumber)
     .asyncAndThen((objectNumber) =>
-      getPlaceImageByObjectNumber(db, objectNumber),
+      getPlaceImageByObjectNumber(c.get('imageCatalogue'), objectNumber),
     )
     .andThen((placeImage) => {
       const imgixParams = buildImgixParams(w, h, placeImage.credits);

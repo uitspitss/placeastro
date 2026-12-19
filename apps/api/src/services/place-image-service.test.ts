@@ -1,53 +1,13 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { describe, expect, it, vi } from 'vitest';
-import { createPlaceImage, getUploadUrl } from './place-image-service';
+import { getUploadUrl } from './place-image-service';
 
 vi.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: vi.fn(),
 }));
 
 const mockedGetSignedUrl = vi.mocked(getSignedUrl);
-
-function makeMockDb() {
-  return {
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockResolvedValue(undefined),
-    }),
-  } as unknown as DrizzleD1Database;
-}
-
-describe('createPlaceImage', () => {
-  it('正常な入力で登録が完了する', async () => {
-    await expect(
-      createPlaceImage(makeMockDb(), {
-        catalogue: 'M',
-        catalogueNumber: '42',
-        credits: 'NASA',
-        sourceUrl: 'https://nasa.gov',
-        url: 'https://example.com/img.jpg',
-      }),
-    ).resolves.toBeUndefined();
-  });
-
-  it('DB の障害は値にせず throw する', async () => {
-    const db = {
-      insert: vi.fn().mockReturnValue({
-        values: vi.fn().mockRejectedValue(new Error('constraint violation')),
-      }),
-    } as unknown as DrizzleD1Database;
-    await expect(
-      createPlaceImage(db, {
-        catalogue: 'M',
-        catalogueNumber: '42',
-        credits: 'NASA',
-        sourceUrl: 'https://nasa.gov',
-        url: 'https://example.com/img.jpg',
-      }),
-    ).rejects.toThrow('constraint violation');
-  });
-});
 
 describe('getUploadUrl', () => {
   const mockS3 = {} as S3Client;
