@@ -36,34 +36,4 @@ describe('unwrapOrThrow', () => {
       expect((e as ORPCError<string, unknown>).code).toBe('BAD_REQUEST');
     }
   });
-
-  it('DB_ERROR エラーは ORPCError INTERNAL_SERVER_ERROR を throw', () => {
-    const result = err<string, PlaceImageError>({
-      type: 'DB_ERROR',
-      message: 'DB failed',
-    });
-    expect(() => unwrapOrThrow(result)).toThrow(ORPCError);
-    try {
-      unwrapOrThrow(result);
-    } catch (e) {
-      expect((e as ORPCError<string, unknown>).code).toBe(
-        'INTERNAL_SERVER_ERROR',
-      );
-    }
-  });
-
-  it('S3_ERROR エラーは ORPCError INTERNAL_SERVER_ERROR を throw', () => {
-    const result = err<string, PlaceImageError>({
-      type: 'S3_ERROR',
-      message: 'S3 failed',
-    });
-    expect(() => unwrapOrThrow(result)).toThrow(ORPCError);
-    try {
-      unwrapOrThrow(result);
-    } catch (e) {
-      expect((e as ORPCError<string, unknown>).code).toBe(
-        'INTERNAL_SERVER_ERROR',
-      );
-    }
-  });
 });

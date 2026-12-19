@@ -14,7 +14,7 @@ export const placeImageRouter = {
   health: publicProcedure.handler(async () => 'OK' as const),
 
   list: publicProcedure.handler(async ({ context }) => {
-    return unwrapOrThrow(await listPlaceImages(context.db));
+    return listPlaceImages(context.db);
   }),
 
   getByKey: publicProcedure
@@ -26,7 +26,7 @@ export const placeImageRouter = {
   create: privateProcedure
     .input(createPlaceImageSchema.merge(z.object({ url: z.string().url() })))
     .handler(async ({ context, input }) => {
-      return unwrapOrThrow(await createPlaceImage(context.db, input));
+      return createPlaceImage(context.db, input);
     }),
 
   getUploadUrl: privateProcedure
@@ -34,8 +34,6 @@ export const placeImageRouter = {
     .handler(async ({ context, input }) => {
       const { IMGIX_HOSTNAME, R2_BUCKET } = context.env;
       const s3 = getS3Client();
-      return unwrapOrThrow(
-        await getUploadUrl(s3, R2_BUCKET, IMGIX_HOSTNAME, input),
-      );
+      return getUploadUrl(s3, R2_BUCKET, IMGIX_HOSTNAME, input);
     }),
 };

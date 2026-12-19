@@ -1,11 +1,20 @@
-import { onError } from '@orpc/server';
+import { ORPCError, onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import { sentry } from '@sentry/hono/cloudflare';
+import {
+  captureException,
+  httpServerIntegration,
+  sentry,
+} from '@sentry/hono/cloudflare';
 import { Hono } from 'hono';
 import { contextStorage } from 'hono/context-storage';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { createAuth } from './lib/auth';
+import {
+  describeError,
+  redactEvent,
+  redactTransaction,
+} from './lib/redact-query-params';
 import type { HonoEnv } from './orpc';
 import { placeImageRouter } from './routers/place-image-router';
 import { imageRoutes } from './routes/image-routes';
@@ -20,7 +29,11 @@ export type AppRouter = typeof appRouter;
 const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
     onError((error) => {
-      console.error('[oRPC error]', error);
+      console.error('[oRPC error]', describeError(error));
+      // oRPC は例外を自分で応答に変えるので、Sentry のミドルウェアまで届かない
+      if (!(error instanceof ORPCError) || error.status >= 500) {
+        captureException(error);
+      }
     }),
   ],
 });
@@ -33,11 +46,21 @@ const sentryMiddleware = sentry(app, (env) => ({
   dsn: env.SENTRY_DSN,
   // エラー送信はサンプリング率に影響されない。トランザクション量が気になれば下げる。
   tracesSampleRate: 1.0,
+  // 既定ではリクエストの本文も送られ、サインインのパスワードが平文で載る
+  integrations: [httpServerIntegration({ maxRequestBodySize: 'none' })],
+  beforeSend: redactEvent,
+  beforeSendTransaction: redactTransaction,
 }));
 
 app.use('*', (c, next) => {
   if (!c.env.SENTRY_DSN) return next();
   return sentryMiddleware(c, next);
+});
+
+// Hono の既定のハンドラーはエラーを丸ごと console に出し、SQL の値まで残る
+app.onError((error, c) => {
+  console.error(describeError(error));
+  return c.text('Internal Server Error', 500);
 });
 
 app.use('*', logger());

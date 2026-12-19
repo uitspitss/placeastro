@@ -4,6 +4,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle } from 'drizzle-orm/d1';
 import { getContext } from 'hono/context-storage';
 import type { HonoEnv } from '../orpc';
+import { describeError, redact } from './redact-query-params';
 
 export const createAuth = () => {
   const c = getContext<HonoEnv>();
@@ -17,6 +18,17 @@ export const createAuth = () => {
       // 値が無ければ閉じる（fail-closed）。開けるのは wrangler.jsonc の
       // 既定 vars（ローカル開発と E2E）だけ
       disableSignUp: c.env.ALLOW_SIGN_UP !== 'true',
+    },
+    // 想定外の例外を握りつぶさずに投げさせ、アプリ共通の onError に任せる
+    onAPIError: { throw: true },
+    logger: {
+      log: (level, message, ...args) =>
+        console[level](
+          `[Better Auth] ${redact(message)}`,
+          ...args.map((arg) =>
+            arg instanceof Error ? describeError(arg) : arg,
+          ),
+        ),
     },
     trustedOrigins: [c.env.CORS_ORIGIN],
     database: drizzleAdapter(db, {

@@ -10,19 +10,18 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { ResultAsync, errAsync, okAsync } from 'neverthrow';
 
-export function listPlaceImages(
+type PlaceImage = typeof placeImages.$inferSelect;
+
+export async function listPlaceImages(
   db: DrizzleD1Database,
-): ResultAsync<(typeof placeImages.$inferSelect)[], PlaceImageError> {
-  return ResultAsync.fromPromise(
-    db.select().from(placeImages).orderBy(desc(placeImages.createdAt)),
-    (e) => ({ type: 'DB_ERROR' as const, message: String(e) }),
-  );
+): Promise<PlaceImage[]> {
+  return db.select().from(placeImages).orderBy(desc(placeImages.createdAt));
 }
 
 export function getPlaceImageByKey(
   db: DrizzleD1Database,
   key: string,
-): ResultAsync<typeof placeImages.$inferSelect, PlaceImageError> {
+): ResultAsync<PlaceImage, PlaceImageError> {
   const [catalogue, catalogueNumber] = key.split('/');
   if (!catalogue || !catalogueNumber) {
     return errAsync({
@@ -37,7 +36,8 @@ export function getPlaceImageByKey(
     });
   }
 
-  return ResultAsync.fromPromise(
+  // DB の障害は想定外の失敗なので値にせず、reject のまま呼び出し元へ抜けさせる
+  return ResultAsync.fromSafePromise(
     db
       .select()
       .from(placeImages)
@@ -47,7 +47,6 @@ export function getPlaceImageByKey(
           eq(placeImages.catalogueNumber, catalogueNumber),
         ),
       ),
-    (e) => ({ type: 'DB_ERROR' as const, message: String(e) }),
   ).andThen((results) => {
     const image = results[0];
     return image
@@ -59,32 +58,23 @@ export function getPlaceImageByKey(
   });
 }
 
-export function createPlaceImage(
+export async function createPlaceImage(
   db: DrizzleD1Database,
   input: CreatePlaceImageSchemaType & { url: string },
-): ResultAsync<void, PlaceImageError> {
-  return ResultAsync.fromPromise(
-    db
-      .insert(placeImages)
-      .values({ id: crypto.randomUUID(), ...input })
-      .then(() => undefined),
-    (e) => ({ type: 'DB_ERROR' as const, message: String(e) }),
-  );
+): Promise<void> {
+  await db.insert(placeImages).values({ id: crypto.randomUUID(), ...input });
 }
 
-export function getUploadUrl(
+export async function getUploadUrl(
   s3: S3Client,
   bucket: string,
   imgixHostname: string,
   input: { key: string },
-): ResultAsync<{ uploadUrl: string; imgixUrl: string }, PlaceImageError> {
-  return ResultAsync.fromPromise(
-    getSignedUrl(s3, new PutObjectCommand({ Bucket: bucket, Key: input.key }), {
-      expiresIn: 60,
-    }).then((uploadUrl) => ({
-      uploadUrl,
-      imgixUrl: `https://${imgixHostname}/${input.key}`,
-    })),
-    (e) => ({ type: 'S3_ERROR' as const, message: String(e) }),
+): Promise<{ uploadUrl: string; imgixUrl: string }> {
+  const uploadUrl = await getSignedUrl(
+    s3,
+    new PutObjectCommand({ Bucket: bucket, Key: input.key }),
+    { expiresIn: 60 },
   );
+  return { uploadUrl, imgixUrl: `https://${imgixHostname}/${input.key}` };
 }
