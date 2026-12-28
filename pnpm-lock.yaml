@@ -23,7 +23,7 @@ catalogs:
       version: 0.45.4
     hono:
       specifier: ^4.13.7
-      version: 4.13.27
+      version: 4.13.28
     neverthrow:
       specifier: ^8.2.0
       version: 8.2.0
@@ -100,7 +100,7 @@ importers:
         version: 10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12))
       '@sentry/hono':
         specifier: 'catalog:'
-        version: 10.78.2(@cloudflare/workers-types@4.20260702.1)(@sentry/cloudflare@10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12)))(@sentry/node@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1)))(hono@4.13.27)
+        version: 10.78.2(@cloudflare/workers-types@4.20260702.1)(@sentry/cloudflare@10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12)))(@sentry/node@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1)))(hono@4.13.28)
       better-auth:
         specifier: ^1.6.13
         version: 1.7.32(@opentelemetry/api@1.9.1)(@types/react@19.3.4)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260702.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(better-sqlite3@11.10.0)(kysely@0.29.10))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12)
@@ -109,7 +109,7 @@ importers:
         version: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(better-sqlite3@11.10.0)(kysely@0.29.10)
       hono:
         specifier: 'catalog:'
-        version: 4.13.27
+        version: 4.13.28
       neverthrow:
         specifier: 'catalog:'
         version: 8.2.0
@@ -206,7 +206,7 @@ importers:
         version: 8.6.0(react@19.3.1)
       hono:
         specifier: 'catalog:'
-        version: 4.13.27
+        version: 4.13.28
       lucide-react:
         specifier: ^0.577.0
         version: 0.577.0(react@19.3.1)
@@ -4252,8 +4252,8 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@4.13.27:
-    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hookified@1.15.1:
@@ -7388,12 +7388,12 @@ snapshots:
     dependencies:
       '@sentry/conventions': 0.16.0
 
-  '@sentry/hono@10.78.2(@cloudflare/workers-types@4.20260702.1)(@sentry/cloudflare@10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12)))(@sentry/node@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1)))(hono@4.13.27)':
+  '@sentry/hono@10.78.2(@cloudflare/workers-types@4.20260702.1)(@sentry/cloudflare@10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12)))(@sentry/node@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1)))(hono@4.13.28)':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@sentry/conventions': 0.16.0
       '@sentry/core': 10.78.2
-      hono: 4.13.27
+      hono: 4.13.28
     optionalDependencies:
       '@cloudflare/workers-types': 4.20260702.1
       '@sentry/cloudflare': 10.78.2(@cloudflare/workers-types@4.20260702.1)(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12))
@@ -9093,7 +9093,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.25.1
 
-  hono@4.13.27: {}
+  hono@4.13.28: {}
 
   hookified@1.15.1: {}
 
