@@ -1,15 +1,24 @@
-import type { PlaceImageError } from '@placeastro/shared';
+import { type PlaceImageError, formatObjectNumber } from '@placeastro/shared';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ResultAsync, err, ok } from 'neverthrow';
+import type { ResultAsync } from 'neverthrow';
 import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
-import type { PlaceImage } from '../repositories/image-catalogue';
-import { deliverImage } from '../services/image-delivery';
+import {
+  type DeliveredImage,
+  type Dimensions,
+  deliverImage,
+} from '../services/image-delivery';
 import { parseAndGetPlaceImage } from '../services/place-image-service';
+import {
+  type InvalidDimensions,
+  deliverU7sImage,
+  parseU7sDimensions,
+} from '../services/u7s-image-delivery';
+import { parseAndGetU7sImage } from '../services/u7s-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
 
@@ -56,10 +65,13 @@ const edgeCache = createMiddleware<HonoEnv>(async (c, next) => {
   }
 });
 
+type ImageRouteError = PlaceImageError | InvalidDimensions;
+
 const statusByErrorType = {
+  INVALID_DIMENSIONS: 400,
   INVALID_OBJECT_NUMBER: 400,
   NOT_FOUND: 404,
-} as const satisfies Record<PlaceImageError['type'], ContentfulStatusCode>;
+} as const satisfies Record<ImageRouteError['type'], ContentfulStatusCode>;
 
 export const imageRoutes = new Hono<HonoEnv>();
 
@@ -78,40 +90,75 @@ function sendTracking(c: Context<HonoEnv, any>, url: string) {
   );
 }
 
+function requestedDimensions(c: Context<HonoEnv>): Dimensions {
+  return {
+    width: c.req.query('w') ?? '400',
+    height: c.req.query('h') ?? '400',
+  };
+}
+
 function respondWithImage(
   c: Context<HonoEnv>,
-  selected: ResultAsync<PlaceImage, PlaceImageError>,
+  delivered: ResultAsync<DeliveredImage, ImageRouteError>,
 ) {
-  return selected
-    .andThen((image) =>
-      deliverImage(image, {
-        width: c.req.query('w') ?? '400',
-        height: c.req.query('h') ?? '400',
-      }),
-    )
-    .match(
-      ({ body, contentType }) =>
-        new Response(body, { headers: { 'Content-Type': contentType } }),
-      (error) => c.text(error.message, statusByErrorType[error.type]),
-    );
+  return delivered.match(
+    ({ body, contentType }) =>
+      new Response(body, { headers: { 'Content-Type': contentType } }),
+    (error) => c.text(error.message, statusByErrorType[error.type]),
+  );
 }
 
 // GET /random — must be registered before /:catalogue/:catalogueNumber
-imageRoutes.get('/random', edgeCache, (c) => {
+imageRoutes.get('/random', edgeCache, async (c) => {
   sendTracking(c, '/random');
+
+  const dimensions = requestedDimensions(c);
+  const [placeImages, u7sImages] = await Promise.all([
+    c.get('imageCatalogue').list(),
+    // 返せない寸法のまま候補に残すと、同じ URL の成否が抽選で変わる
+    parseU7sDimensions(dimensions).isOk() ? c.get('u7sImages').list() : [],
+  ]);
+  const candidates = [
+    ...placeImages.map((image) => () => deliverImage(image, dimensions)),
+    ...u7sImages.map(
+      (image) => () => deliverU7sImage(c.env, image, dimensions),
+    ),
+  ];
+  const deliver = candidates[Math.floor(Math.random() * candidates.length)];
+  if (!deliver) return c.text('Not found images', 404);
+
+  return respondWithImage(c, deliver());
+});
+
+// `/M/42` のカタログと同じく、大文字と小文字を区別しない
+const U7S = '/:u7s{[uU]7[sS]}';
+
+imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber/info`, edgeCache, (c) => {
+  const { catalogue, catalogueNumber } = c.req.param();
+  sendTracking(c, `/u7s/${catalogue}/${catalogueNumber}/info`);
+
+  return parseAndGetU7sImage(
+    c.get('u7sImages'),
+    catalogue,
+    catalogueNumber,
+  ).match(
+    (image) =>
+      c.json(
+        { credit: null, sourceUrl: null, name: formatObjectNumber(image) },
+        200,
+      ),
+    (error) => c.text(error.message, statusByErrorType[error.type]),
+  );
+});
+
+imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber`, edgeCache, (c) => {
+  const { catalogue, catalogueNumber } = c.req.param();
+  sendTracking(c, `/u7s/${catalogue}/${catalogueNumber}`);
 
   return respondWithImage(
     c,
-    ResultAsync.fromSafePromise(c.get('imageCatalogue').list()).andThen(
-      (images) => {
-        const image = images[Math.floor(Math.random() * images.length)];
-        return image
-          ? ok(image)
-          : err<never, PlaceImageError>({
-              type: 'NOT_FOUND',
-              message: 'Not found images',
-            });
-      },
+    parseAndGetU7sImage(c.get('u7sImages'), catalogue, catalogueNumber).andThen(
+      (image) => deliverU7sImage(c.env, image, requestedDimensions(c)),
     ),
   );
 });
@@ -131,7 +178,7 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
         {
           credit: placeImage.credits,
           sourceUrl: placeImage.sourceUrl,
-          name: `${placeImage.catalogue}${placeImage.catalogueNumber}`,
+          name: formatObjectNumber(placeImage),
         },
         200,
       ),
@@ -145,6 +192,10 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
 
   return respondWithImage(
     c,
-    parseAndGetPlaceImage(c.get('imageCatalogue'), catalogue, catalogueNumber),
+    parseAndGetPlaceImage(
+      c.get('imageCatalogue'),
+      catalogue,
+      catalogueNumber,
+    ).andThen((image) => deliverImage(image, requestedDimensions(c))),
   );
 });

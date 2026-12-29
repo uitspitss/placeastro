@@ -5,9 +5,9 @@ import { UpstreamError } from '../lib/upstream-error';
 import type { PlaceImage } from '../repositories/image-catalogue';
 
 /** URL のクエリーで受け取った文字列のまま扱う */
-type Dimensions = { width: string; height: string };
+export type Dimensions = { width: string; height: string };
 
-type DeliveredImage = { body: ArrayBuffer; contentType: string };
+export type DeliveredImage = { body: ArrayBuffer; contentType: string };
 
 function imgixUrl(
   { url, credits }: PlaceImage,

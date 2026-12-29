@@ -5,6 +5,7 @@ import type {
   PlaceImage,
 } from './repositories/image-catalogue';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
+import { createMemoryU7sImages } from './repositories/memory-u7s-images';
 
 // 登録はサインインが要る。認証は DB を使うので、サインイン済みに固定する
 vi.mock('./lib/auth', () => ({
@@ -60,7 +61,10 @@ const ctx = {
 function setup(
   imageCatalogue: ImageCatalogue = createMemoryImageCatalogue(images),
 ) {
-  const app = createApp(() => imageCatalogue);
+  const app = createApp(() => ({
+    imageCatalogue,
+    u7sImages: createMemoryU7sImages(),
+  }));
 
   const send = (path: string, init?: RequestInit) =>
     app.fetch(new Request(`http://localhost${path}`, init), env, ctx);
@@ -121,13 +125,13 @@ describe('画像ルートの天体の番号', () => {
     });
   });
 
-  it.each(['/ic/434', '/ic/434/info'])(
+  it.each(['/pgc/434', '/pgc/434/info'])(
     '対応していないカタログの %s は 400 を返す',
     async (path) => {
       const { send } = setup();
       const res = await send(path);
       expect(res.status).toBe(400);
-      expect(await res.text()).toBe('Unknown catalogue: IC');
+      expect(await res.text()).toBe('Unknown catalogue: PGC');
     },
   );
 });
@@ -146,7 +150,7 @@ describe('oRPC の天体の番号', () => {
     });
   });
 
-  it.each(['IC/434', 'M42', 'M/', '/42', ''])(
+  it.each(['PGC/434', 'M42', 'M/', '/42', ''])(
     'getByKey は不正な天体の番号 "%s" を BAD_REQUEST にする',
     async (key) => {
       const { rpc } = setup();
@@ -207,6 +211,30 @@ describe('画像カタログ', () => {
     expect(await (await send('/m/31')).text()).toBe(url);
   });
 
+  it.each([
+    ['IC', '434', '/ic/434', 'IC434'],
+    ['SH2', '155', '/sh2/155', 'Sh2-155'],
+  ])(
+    '%s %s を登録して配信できる',
+    async (catalogue, catalogueNumber, path, name) => {
+      const { send, rpc } = setup(createMemoryImageCatalogue());
+      const created = await rpc('create', {
+        ...orion,
+        catalogue,
+        catalogueNumber,
+      });
+      expect(created.status).toBe(200);
+      expect(await (await send(path)).text()).toBe(orion.url);
+      expect(await (await send(`${path}/info`)).json()).toMatchObject({ name });
+    },
+  );
+
+  it('番号の前後の空白を除いて create する', async () => {
+    const { send, rpc } = setup(createMemoryImageCatalogue());
+    await rpc('create', { ...orion, catalogueNumber: ' 42 ' });
+    expect((await send('/m/42')).status).toBe(200);
+  });
+
   it('小文字のカタログで create すると、大文字で登録される', async () => {
     const { rpc } = setup(createMemoryImageCatalogue());
     const created = await rpc('create', { ...orion, catalogue: 'm' });
@@ -218,7 +246,7 @@ describe('画像カタログ', () => {
 
   it('対応していないカタログの create は BAD_REQUEST になり、登録されない', async () => {
     const { rpc } = setup(createMemoryImageCatalogue());
-    expect(await rpc('create', { ...orion, catalogue: 'IC' })).toMatchObject({
+    expect(await rpc('create', { ...orion, catalogue: 'PGC' })).toMatchObject({
       status: 400,
       json: { code: 'BAD_REQUEST' },
     });

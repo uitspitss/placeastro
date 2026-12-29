@@ -42,8 +42,15 @@
     {
       "binding": "R2",
       "bucket_name": "placeastro-dev"
+    },
+    {
+      "binding": "U7S_R2",
+      "bucket_name": "placeastro-u7s-dev"
     }
   ],
+  "images": {
+    "binding": "IMAGES"
+  },
   "observability": {
     "enabled": false
   },
@@ -84,8 +91,15 @@
         {
           "binding": "R2",
           "bucket_name": "placeastro"
+        },
+        {
+          "binding": "U7S_R2",
+          "bucket_name": "placeastro-u7s"
         }
       ],
+      "images": {
+        "binding": "IMAGES"
+      },
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1

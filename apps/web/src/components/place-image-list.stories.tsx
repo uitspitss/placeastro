@@ -11,7 +11,7 @@ const stub = (label: string, hue: number) =>
 const row = (id: string, label: string, hue: number) => ({
   id,
   url: stub(label, hue),
-  credits: `NASA / ESA — ${label}`,
+  title: `NASA / ESA — ${label}`,
   sourceUrl: `https://esahubble.org/images/${id}/`,
 });
 
@@ -45,11 +45,17 @@ export const WithImages: Story = {
         row('m16', 'M16', 220),
         row('m42', 'M42', 280),
         row('m74', 'M74', 160),
+        {
+          id: 'u7s/m/45',
+          url: stub('U7S M45', 40),
+          title: 'U7S M45',
+          sourceUrl: null,
+        },
       ],
     },
   },
   play: async ({ canvas }) => {
-    // 出典リンクは別タブで開く。noopener が無いと opener 経由で操作されうる
+    // 出典のない U7S にはリンクが付かない。出典リンクは別タブで開く。noopener が無いと opener 経由で操作されうる
     const links = await canvas.findAllByRole('link');
     await expect(links).toHaveLength(3);
     await expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');

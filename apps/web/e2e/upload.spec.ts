@@ -27,4 +27,39 @@ test.describe('ログイン済み', () => {
     // seed.sql の credits。DB → API → oRPC → 描画 まで通っていることの確認
     await expect(page.getByText('Adam Evans')).toBeVisible();
   });
+
+  test('U7S をアップロードすると一覧に並び、差し替えもできる', async ({
+    page,
+  }) => {
+    await page.goto('/docs/upload');
+
+    const submit = async (button: string) => {
+      await page.getByLabel('U7S (my own photo)').check();
+      await page.getByLabel('Number').fill('45');
+      await page.getByLabel('Image').setInputFiles('public/sepia.jpeg');
+      const stored = page.waitForResponse(
+        (res) => res.request().method() === 'PUT',
+      );
+      await page.getByRole('button', { name: button }).click();
+      expect((await stored).status()).toBe(204);
+    };
+
+    await submit('Upload image');
+    const image = page.getByRole('img', { name: 'U7S M45' });
+    await expect(image).toBeVisible();
+    // 元画像が保存され、変換して配信されるところまで通っていることの確認
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(800);
+
+    await submit('Replace image');
+    await expect(image).toHaveCount(1);
+
+    const info = await page.request.get('/u7s/m/45/info');
+    expect(await info.json()).toEqual({
+      name: 'M45',
+      credit: null,
+      sourceUrl: null,
+    });
+  });
 });

@@ -35,6 +35,7 @@ export const E2E_PERSIST_TO = '.wrangler/e2e-state';
 export const E2E_SQL_FILES = [
   '../../packages/database/drizzle/0000_init.sql',
   '../../packages/database/drizzle/0001_auth.sql',
+  '../../packages/database/drizzle/0002_u7s_images.sql',
   '../../packages/database/drizzle/seed.sql',
 ];
 

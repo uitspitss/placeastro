@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectNumberSchema } from './object-number';
+import { newObjectNumberSchema } from './object-number';
 
 const attributionSchema = z.object({
   credits: z.string().min(1),
@@ -7,11 +7,11 @@ const attributionSchema = z.object({
 });
 
 export const createPlaceImageSchema = attributionSchema.extend(
-  objectNumberSchema.shape,
+  newObjectNumberSchema.shape,
 );
 
 // shape を展開すると天体の番号のブランドが落ちるので、and で合成して残す
-export const registerPlaceImageSchema = objectNumberSchema.and(
+export const registerPlaceImageSchema = newObjectNumberSchema.and(
   attributionSchema.extend({ url: z.string().url() }),
 );
 

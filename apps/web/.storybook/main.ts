@@ -64,6 +64,9 @@ export const optimizeDepsInclude = [
   'embla-carousel-autoplay',
   '@radix-ui/react-tooltip',
   'usehooks-ts',
+  '@hookform/resolvers/zod',
+  'react-hook-form',
+  'zod',
 ];
 
 const config: StorybookConfig = {

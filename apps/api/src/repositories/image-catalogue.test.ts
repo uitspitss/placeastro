@@ -121,7 +121,7 @@ describe('D1 の画像カタログ', () => {
     await db
       .insert(placeImages)
       .values([
-        { ...valid, id: 'unknown-catalogue', catalogue: 'IC' },
+        { ...valid, id: 'unknown-catalogue', catalogue: 'PGC' },
         valid,
         { ...valid, id: 'empty-number', catalogueNumber: '' },
       ]);

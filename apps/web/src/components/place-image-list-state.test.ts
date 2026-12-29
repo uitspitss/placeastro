@@ -4,7 +4,7 @@ import { toPlaceImageListState } from './place-image-list-state';
 const image = {
   id: 'm16',
   url: 'https://example.invalid/m16.jpg',
-  credits: 'NASA / ESA',
+  title: 'NASA / ESA',
   sourceUrl: 'https://esahubble.org/images/m16/',
 };
 

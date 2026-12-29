@@ -167,12 +167,18 @@ describe('天体の番号が不正な行', () => {
     '2024-01-01 00:00:00',
     null,
   ];
-  const d1WithInvalidRows = () =>
-    d1Stub(async () => [
-      row('unknown-catalogue', 'IC', '434'),
-      row('valid', 'M', '42'),
-      row('empty-number', 'M', ''),
-    ]);
+  const d1WithInvalidRows = () => ({
+    prepare: (sql: string) =>
+      d1Stub(async () =>
+        sql.includes('u7s_images')
+          ? []
+          : [
+              row('unknown-catalogue', 'PGC', '434'),
+              row('valid', 'M', '42'),
+              row('empty-number', 'M', ''),
+            ],
+      ).prepare(),
+  });
 
   it('一覧は残りの画像を返し、除いた行の id を Sentry に 1 回で記録する', async () => {
     const { rpc, sentryErrors } = setup(d1WithInvalidRows());
@@ -246,7 +252,7 @@ describe('想定内の失敗は Sentry に記録しない', () => {
     ['登録がない画像', '/m/42', 404],
     ['登録がない画像の情報', '/m/42/info', 404],
     ['1 枚も登録がないときのランダム', '/random', 404],
-    ['対応していないカタログ', '/ic/434', 400],
+    ['対応していないカタログ', '/pgc/434', 400],
   ])('%s（%s）は %i を返す', async (_, path, status) => {
     const { send, sentryErrors } = setup(emptyD1());
     expect((await send(path)).status).toBe(status);
@@ -255,7 +261,7 @@ describe('想定内の失敗は Sentry に記録しない', () => {
 
   it.each([
     ['登録がない', 'getByKey', { key: 'M/42' }, 'NOT_FOUND'],
-    ['番号が不正', 'getByKey', { key: 'IC/434' }, 'BAD_REQUEST'],
+    ['番号が不正', 'getByKey', { key: 'PGC/434' }, 'BAD_REQUEST'],
     ['未認証', 'getUploadUrl', { key: 'M/uuid' }, 'UNAUTHORIZED'],
   ])('oRPC の%s（%s %o）は %s を返す', async (_, procedure, input, code) => {
     const { rpc, sentryErrors } = setup(emptyD1());

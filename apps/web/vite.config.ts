@@ -28,6 +28,7 @@ const apiTarget = resolveApiTarget();
 const apiProxy = {
   '/api': { target: apiTarget, changeOrigin: true, secure: false },
   '/m': { target: apiTarget, changeOrigin: true, secure: false },
+  '/u7s': { target: apiTarget, changeOrigin: true, secure: false },
   '/random': { target: apiTarget, changeOrigin: true, secure: false },
 };
 
