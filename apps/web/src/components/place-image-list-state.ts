@@ -1,8 +1,9 @@
-type PlaceImageListItem = {
+export type PlaceImageListItem = {
   id: string;
   url: string;
-  credits: string;
-  sourceUrl: string;
+  title: string;
+  /** null なら出典のリンクを出さない */
+  sourceUrl: string | null;
 };
 
 export type PlaceImageListState =

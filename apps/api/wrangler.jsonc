@@ -28,6 +28,7 @@
     "ALLOW_SIGN_UP": "true",
     "IMGIX_HOSTNAME": "placeastro-dev.imgix.net",
     "R2_BUCKET": "placeastro-dev",
+    "U7S_R2_BUCKET": "placeastro-u7s-dev",
     "UMAMI_HOST": "https://cloud.umami.is",
     "UMAMI_WEBSITE_ID": "0b51e2f3-638d-4b87-82a3-30c6c317927e"
   },
@@ -42,8 +43,15 @@
     {
       "binding": "R2",
       "bucket_name": "placeastro-dev"
+    },
+    {
+      "binding": "U7S_R2",
+      "bucket_name": "placeastro-u7s-dev"
     }
   ],
+  "images": {
+    "binding": "IMAGES"
+  },
   "observability": {
     "enabled": false
   },
@@ -64,6 +72,7 @@
         "ALLOW_SIGN_UP": "false",
         "IMGIX_HOSTNAME": "placeastro-r2.imgix.net",
         "R2_BUCKET": "placeastro",
+        "U7S_R2_BUCKET": "placeastro-u7s",
         "UMAMI_HOST": "https://cloud.umami.is",
         "UMAMI_WEBSITE_ID": "0b51e2f3-638d-4b87-82a3-30c6c317927e"
       },
@@ -84,8 +93,15 @@
         {
           "binding": "R2",
           "bucket_name": "placeastro"
+        },
+        {
+          "binding": "U7S_R2",
+          "bucket_name": "placeastro-u7s"
         }
       ],
+      "images": {
+        "binding": "IMAGES"
+      },
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1

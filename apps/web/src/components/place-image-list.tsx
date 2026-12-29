@@ -43,20 +43,22 @@ export const PlaceImageList = ({ state }: Props) => {
           <div className="aspect-[4/3] overflow-hidden">
             <img
               src={image.url}
-              alt={image.credits}
+              alt={image.title}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           </div>
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <p className="truncate text-sm font-medium">{image.credits}</p>
-            <a
-              href={image.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            <p className="truncate text-sm font-medium">{image.title}</p>
+            {image.sourceUrl && (
+              <a
+                href={image.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
           </div>
         </div>
       ))}

@@ -1,4 +1,5 @@
-import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { index, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { timestamps } from './columns.helpers';
 
 export const placeImages = sqliteTable(
@@ -15,5 +16,21 @@ export const placeImages = sqliteTable(
   (table) => [
     index('catalogue_idx').on(table.catalogue),
     index('catalogue_number_idx').on(table.catalogueNumber),
+  ],
+);
+
+export const u7sImages = sqliteTable(
+  'u7s_images',
+  {
+    catalogue: text().notNull(),
+    catalogueNumber: text('catalogue_number').notNull(),
+    objectKey: text('object_key').notNull(),
+    /** 差し替えると、差し替えた日時になる */
+    registeredAt: text('registered_at')
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.catalogue, table.catalogueNumber] }),
   ],
 );

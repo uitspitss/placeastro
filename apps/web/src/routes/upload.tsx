@@ -1,10 +1,14 @@
 import { PlaceImageList } from '@/components/place-image-list';
 import { toPlaceImageListState } from '@/components/place-image-list-state';
 import { PlaceImageUploadForm } from '@/components/place-image-upload-form';
+import { toPlaceImageListItems } from '@/components/to-place-image-list-items';
 import { getSession } from '@/lib/auth-client';
 import { placeImageQueries } from '@/lib/place-image-queries';
+import { u7sImageQueries } from '@/lib/u7s-image-queries';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
+
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 export const Route = createFileRoute('/upload')({
   beforeLoad: async () => {
@@ -18,6 +22,14 @@ export const Route = createFileRoute('/upload')({
 
 function UploadPage() {
   const placeImages = useQuery(placeImageQueries.list());
+  const u7sImages = useQuery(u7sImageQueries.list());
+  const listState = toPlaceImageListState({
+    data:
+      placeImages.data &&
+      u7sImages.data &&
+      toPlaceImageListItems(placeImages.data, u7sImages.data, API_URL),
+    error: placeImages.error ?? u7sImages.error,
+  });
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-12">
@@ -38,7 +50,7 @@ function UploadPage() {
           <h2 className="mb-4 text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Catalog
           </h2>
-          <PlaceImageList state={toPlaceImageListState(placeImages)} />
+          <PlaceImageList state={listState} />
         </div>
       </div>
     </div>

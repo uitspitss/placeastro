@@ -15,6 +15,13 @@
       "when": 1743101155713,
       "tag": "0001_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798549162569,
+      "tag": "0002_u7s_images",
+      "breakpoints": true
     }
   ]
 }

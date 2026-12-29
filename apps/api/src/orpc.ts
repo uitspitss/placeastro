@@ -4,18 +4,23 @@
 import { os, ORPCError } from '@orpc/server';
 import { createAuth } from './lib/auth';
 import type { ImageCatalogue } from './repositories/image-catalogue';
+import type { U7sImages } from './repositories/u7s-images';
 
-type InitialContext = {
-  env: Cloudflare.Env;
+/** 画像の情報の保存先 */
+export type Stores = {
   imageCatalogue: ImageCatalogue;
+  u7sImages: U7sImages;
+};
+
+type InitialContext = Stores & {
+  env: Cloudflare.Env;
   request: Request;
 };
 
 export type HonoEnv = {
   Bindings: Cloudflare.Env;
-  Variables: {
+  Variables: Stores & {
     auth: ReturnType<typeof createAuth>;
-    imageCatalogue: ImageCatalogue;
   };
 };
 

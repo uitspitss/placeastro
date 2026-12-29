@@ -16,7 +16,7 @@ nr dev                # API + Web を同時起動
 ```
 
 `nr db:migrate` が呼ぶ `packages/database` の `migrate:local` は
-`0000_init.sql` と `0001_auth.sql` だけで、seed は `nr db:seed` が別に流す。
+`0000_init.sql`・`0001_auth.sql`・`0002_u7s_images.sql` だけで、seed は `nr db:seed` が別に流す。
 （`apps/api` 側にも同名の `migrate:local` があり、そちらは seed まで流す。
 `nr dev` は API の dev がこれを呼ぶので、`nr dev` 経由なら seed も入る）
 

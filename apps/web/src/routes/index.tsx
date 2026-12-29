@@ -19,6 +19,10 @@ const endpoints = [
     label: 'With width parameter',
   },
   {
+    url: 'https://placeastro.u7s.dev/u7s/m/45',
+    label: 'U7S: photographed by the author, no credit overlay',
+  },
+  {
     url: 'https://placeastro.u7s.dev/random?w=600&h=480',
     label: 'Random image with dimensions',
   },

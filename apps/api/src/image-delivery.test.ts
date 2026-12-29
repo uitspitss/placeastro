@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import type { PlaceImage } from './repositories/image-catalogue';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
+import { createMemoryU7sImages } from './repositories/memory-u7s-images';
 
 const SOURCE = 'https://img.example/orion.jpg';
 
@@ -57,9 +58,10 @@ function setup({
     },
   );
 
-  const app = createApp(() =>
-    createMemoryImageCatalogue([{ ...orion, credits }]),
-  );
+  const app = createApp(() => ({
+    imageCatalogue: createMemoryImageCatalogue([{ ...orion, credits }]),
+    u7sImages: createMemoryU7sImages(),
+  }));
   const env = {
     SENTRY_DSN: 'https://key@sentry.example/1',
     CORS_ORIGIN: 'http://localhost:3000',

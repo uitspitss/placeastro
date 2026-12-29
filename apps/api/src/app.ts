@@ -16,14 +16,15 @@ import {
   redactTransaction,
 } from './lib/redact-query-params';
 import { UpstreamError } from './lib/upstream-error';
-import type { HonoEnv } from './orpc';
-import type { ImageCatalogue } from './repositories/image-catalogue';
+import type { HonoEnv, Stores } from './orpc';
 import { placeImageRouter } from './routers/place-image-router';
+import { u7sImageRouter } from './routers/u7s-image-router';
 import { imageRoutes } from './routes/image-routes';
 import { spaRoutes } from './routes/spa-routes';
 
 export const appRouter = {
   placeImages: placeImageRouter,
+  u7sImages: u7sImageRouter,
 };
 
 export type AppRouter = typeof appRouter;
@@ -41,9 +42,7 @@ const rpcHandler = new RPCHandler(appRouter, {
 });
 
 /** 保存先の接続情報はリクエストの env で渡ってくるので、開く関数を受け取る */
-export function createApp(
-  openImageCatalogue: (env: Cloudflare.Env) => ImageCatalogue,
-) {
+export function createApp(openStores: (env: Cloudflare.Env) => Stores) {
   const app = new Hono<HonoEnv>();
 
   // Sentry は最初のミドルウェアとして登録し、後続のミドルウェア/ハンドラの
@@ -74,7 +73,9 @@ export function createApp(
   app.use('*', contextStorage());
 
   app.use('*', (c, next) => {
-    c.set('imageCatalogue', openImageCatalogue(c.env));
+    const { imageCatalogue, u7sImages } = openStores(c.env);
+    c.set('imageCatalogue', imageCatalogue);
+    c.set('u7sImages', u7sImages);
     return next();
   });
 
@@ -103,6 +104,7 @@ export function createApp(
       context: {
         env: c.env,
         imageCatalogue: c.get('imageCatalogue'),
+        u7sImages: c.get('u7sImages'),
         request: c.req.raw,
       },
     });
