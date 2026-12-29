@@ -16,9 +16,12 @@ jobs:
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
       - run: nci
       # storybook プロジェクトは Chromium 実機で走るのでバイナリを先に入れる
+      # --with-deps は付けない。apt のミラーが遅いと 10 分以上止まることがあり、
+      # 必要な共有ライブラリはランナーに入っている
       - name: Install Playwright browser
         working-directory: apps/web
-        run: na exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: na exec playwright install chromium
       - run: nr lint
       - run: nr typecheck
       - run: nr test
@@ -42,7 +45,8 @@ jobs:
 
       - name: Install Playwright browser
         working-directory: apps/web
-        run: na exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: na exec playwright install chromium
 
       # ここで nr build しないのは、web のビルドを playwright の webServer が
       # VITE_API_URL を空にして行うため
