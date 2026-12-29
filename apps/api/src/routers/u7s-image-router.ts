@@ -1,10 +1,4 @@
-import { objectNumberSchema, registerU7sImageSchema } from '@placeastro/shared';
-import { getS3Client } from '../lib/s3';
-import { privateProcedure, publicProcedure } from '../orpc';
-import {
-  getU7sUploadUrl,
-  registerU7sImage,
-} from '../services/u7s-image-service';
+import { publicProcedure } from '../orpc';
 
 export const u7sImageRouter = {
   list: publicProcedure.handler(async ({ context }) => {
@@ -16,16 +10,4 @@ export const u7sImageRouter = {
       registeredAt,
     }));
   }),
-
-  register: privateProcedure
-    .input(registerU7sImageSchema)
-    .handler(({ context, input }) =>
-      registerU7sImage(context.u7sImages, input),
-    ),
-
-  getUploadUrl: privateProcedure
-    .input(objectNumberSchema)
-    .handler(({ context, input }) =>
-      getU7sUploadUrl(getS3Client(), context.env.U7S_R2_BUCKET, input),
-    ),
 };

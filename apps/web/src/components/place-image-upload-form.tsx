@@ -1,16 +1,17 @@
-import Uppy from '@uppy/core';
-import { Dashboard, useUppyState } from '@uppy/react';
-import { useEffect, useState } from 'react';
-import '@uppy/core/dist/style.min.css';
-import '@uppy/dashboard/dist/style.min.css';
 import { client } from '@/lib/client';
 import { placeImageQueries } from '@/lib/place-image-queries';
 import { u7sImageQueries } from '@/lib/u7s-image-queries';
+import { AlreadyRegisteredError, uploadU7sImage } from '@/lib/upload-u7s-image';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { catalogues, formatObjectNumber } from '@placeastro/shared';
+import {
+  U7S_ORIGINAL_TYPES,
+  catalogues,
+  formatObjectNumber,
+} from '@placeastro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { FileDropField } from './file-drop-field';
 import {
   type PlaceImageUpload,
   placeImageUploadSchema,
@@ -34,32 +35,26 @@ const defaultValues: FormValues = {
   file: undefined,
 };
 
-async function putFile(uploadUrl: string, file: File) {
-  const res = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
-  });
-  if (!res.ok) throw new Error('Failed to upload file');
-}
-
-async function upload(data: PlaceImageUpload) {
+async function upload({
+  data,
+  replace,
+}: { data: PlaceImageUpload; replace: boolean }) {
   const { catalogue, catalogueNumber, file } = data;
 
   if (data.isU7s) {
-    const { uploadUrl, uploadId } = await client.u7sImages.getUploadUrl({
-      catalogue,
-      catalogueNumber,
-    });
-    await putFile(uploadUrl, file);
-    await client.u7sImages.register({ catalogue, catalogueNumber, uploadId });
+    await uploadU7sImage({ catalogue, catalogueNumber, file, replace });
     return;
   }
 
   const { uploadUrl, imgixUrl } = await client.placeImages.getUploadUrl({
     key: `${catalogue}/${crypto.randomUUID()}`,
   });
-  await putFile(uploadUrl, file);
+  const res = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  });
+  if (!res.ok) throw new Error('Failed to upload file');
   await client.placeImages.create({
     catalogue,
     catalogueNumber,
@@ -70,6 +65,10 @@ async function upload(data: PlaceImageUpload) {
 }
 
 export function PlaceImageUploadForm() {
+  // form.reset() のあとは register() を呼び直す必要がある。React Compiler は
+  // その結果をメモ化するので、2 枚目からの入力がフォームに届かなくなる
+  'use no memo';
+
   const queryClient = useQueryClient();
 
   const form = useForm<FormValues, unknown, PlaceImageUpload>({
@@ -85,44 +84,38 @@ export function PlaceImageUploadForm() {
     ? u7sImages.data?.find(
         (image) =>
           image.catalogue === catalogue &&
-          image.catalogueNumber === catalogueNumber,
+          image.catalogueNumber === catalogueNumber.trim(),
       )
     : undefined;
-  const [uppy] = useState(() => new Uppy());
-  const files = useUppyState(uppy, (state) => state.files);
   const mutation = useMutation({
     mutationFn: upload,
   });
 
   const onSubmit = async (data: PlaceImageUpload) => {
-    mutation.mutate(data, {
-      onSuccess: () => {
-        form.reset({ ...defaultValues, isU7s: data.isU7s });
-        uppy.clear();
-        queryClient.invalidateQueries({
-          queryKey: data.isU7s
-            ? u7sImageQueries.all()
-            : placeImageQueries.all(),
-        });
+    mutation.mutate(
+      { data, replace: replaced !== undefined },
+      {
+        onSuccess: () => {
+          form.reset({ ...defaultValues, isU7s: data.isU7s });
+          queryClient.invalidateQueries({
+            queryKey: data.isU7s
+              ? u7sImageQueries.all()
+              : placeImageQueries.all(),
+          });
+        },
+        onError: (error) => {
+          if (error instanceof AlreadyRegisteredError) {
+            // 一覧を取り直すと差し替えの表示が出るので、確かめてから送り直せる
+            queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
+            alert(`${error.message}. Submit again to replace it.`);
+            return;
+          }
+          console.error('Upload failed:', error);
+          alert('Upload failed. Please try again.');
+        },
       },
-      onError: (error) => {
-        console.error('Upload failed:', error);
-        alert('Upload failed. Please try again.');
-      },
-    });
+    );
   };
-
-  useEffect(() => {
-    if (!files) {
-      alert('Please select a file to upload.');
-      return;
-    }
-
-    const file = Object.values(files).map((value) => value.data)[0];
-    if (!file || !(file instanceof File)) return;
-
-    form.setValue('file', file);
-  }, [files, form.setValue]);
 
   return (
     <div className="code-card rounded-xl p-6">
@@ -240,17 +233,19 @@ export function PlaceImageUploadForm() {
           </>
         )}
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            Image
-          </span>
-          <Dashboard uppy={uppy} height={200} />
-          {form.formState.errors.file?.message && (
-            <p className="text-xs text-destructive">
-              {String(form.formState.errors.file.message)}
-            </p>
+        <Controller
+          control={form.control}
+          name="file"
+          render={({ field, fieldState }) => (
+            <FileDropField
+              label="Image"
+              file={field.value}
+              accept={isU7s ? U7S_ORIGINAL_TYPES.join(',') : 'image/*'}
+              error={fieldState.error?.message}
+              onChange={field.onChange}
+            />
           )}
-        </div>
+        />
 
         <button
           type="submit"

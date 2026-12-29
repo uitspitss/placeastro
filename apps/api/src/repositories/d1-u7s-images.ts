@@ -2,11 +2,11 @@ import { u7sImages } from '@placeastro/database';
 import { objectNumberSchema } from '@placeastro/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
+import { skipInvalidRows } from './skip-invalid-rows';
 import type { U7sImage, U7sImages } from './u7s-images';
 
 function toU7sImage(row: typeof u7sImages.$inferSelect): U7sImage {
-  const { objectKey, registeredAt } = row;
-  return { ...objectNumberSchema.parse(row), objectKey, registeredAt };
+  return { ...row, ...objectNumberSchema.parse(row) };
 }
 
 export function createD1U7sImages(d1: D1Database): U7sImages {
@@ -18,7 +18,11 @@ export function createD1U7sImages(d1: D1Database): U7sImages {
         .select()
         .from(u7sImages)
         .orderBy(desc(u7sImages.registeredAt));
-      return rows.map(toU7sImage);
+      return skipInvalidRows(
+        'u7s_images',
+        rows,
+        ({ catalogue, catalogueNumber }) => `${catalogue}/${catalogueNumber}`,
+      );
     },
 
     async findByObjectNumber({ catalogue, catalogueNumber }) {

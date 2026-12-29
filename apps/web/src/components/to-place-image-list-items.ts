@@ -25,7 +25,8 @@ export function toPlaceImageListItems(
         registeredAt: image.registeredAt,
         item: {
           id: path,
-          url: `${apiUrl}/${path}?w=800&h=600`,
+          // v は API では使わない。差し替えた直後に、キャッシュされた古い画像を出さないため
+          url: `${apiUrl}/${path}?w=800&h=600&v=${encodeURIComponent(image.registeredAt)}`,
           title: `U7S ${formatObjectNumber(image)}`,
           sourceUrl: null,
         },

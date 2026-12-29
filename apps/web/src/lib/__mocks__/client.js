@@ -25,10 +25,5 @@ export const client = {
   },
   u7sImages: {
     list: fn(async () => []).mockName('client.u7sImages.list'),
-    getUploadUrl: fn(async () => ({
-      uploadUrl: 'https://example.invalid/upload',
-      uploadId: '00000000-0000-4000-8000-000000000000',
-    })).mockName('client.u7sImages.getUploadUrl'),
-    register: fn(async () => {}).mockName('client.u7sImages.register'),
   },
 };

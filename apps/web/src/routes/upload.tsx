@@ -25,10 +25,10 @@ function UploadPage() {
   const u7sImages = useQuery(u7sImageQueries.list());
   const listState = toPlaceImageListState({
     data:
-      placeImages.data &&
-      u7sImages.data &&
-      toPlaceImageListItems(placeImages.data, u7sImages.data, API_URL),
-    error: placeImages.error ?? u7sImages.error,
+      placeImages.data && !u7sImages.isPending
+        ? toPlaceImageListItems(placeImages.data, u7sImages.data ?? [], API_URL)
+        : undefined,
+    error: placeImages.error,
   });
 
   return (
@@ -50,6 +50,11 @@ function UploadPage() {
           <h2 className="mb-4 text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Catalog
           </h2>
+          {u7sImages.isLoadingError && (
+            <p className="mb-4 text-sm text-destructive">
+              U7S images could not be loaded: {u7sImages.error.message}
+            </p>
+          )}
           <PlaceImageList state={listState} />
         </div>
       </div>

@@ -21,6 +21,14 @@ export const objectNumberSchema = z
   })
   .brand<'ObjectNumber'>();
 
+/** 登録用。前後の空白が残ると、同じ天体が別の番号として登録される */
+export const newObjectNumberSchema = z
+  .object({
+    catalogue: catalogueSchema,
+    catalogueNumber: z.string().trim().min(1),
+  })
+  .brand<'ObjectNumber'>();
+
 export type ObjectNumber = z.infer<typeof objectNumberSchema>;
 
 export function formatObjectNumber({

@@ -32,7 +32,7 @@ describe('toPlaceImageListItems', () => {
     });
     expect(items[1]).toEqual({
       id: 'u7s/m/45',
-      url: '/u7s/m/45?w=800&h=600',
+      url: '/u7s/m/45?w=800&h=600&v=2024-01-02%2000%3A00%3A00',
       title: 'U7S M45',
       sourceUrl: null,
     });

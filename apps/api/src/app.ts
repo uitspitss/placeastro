@@ -21,6 +21,7 @@ import { placeImageRouter } from './routers/place-image-router';
 import { u7sImageRouter } from './routers/u7s-image-router';
 import { imageRoutes } from './routes/image-routes';
 import { spaRoutes } from './routes/spa-routes';
+import { u7sRegistrationRoutes } from './routes/u7s-registration-routes';
 
 export const appRouter = {
   placeImages: placeImageRouter,
@@ -115,6 +116,8 @@ export function createApp(openStores: (env: Cloudflare.Env) => Stores) {
 
     await next();
   });
+
+  app.route('/', u7sRegistrationRoutes);
 
   // imageRoutes の `/:catalogue/:catalogueNumber` が `/docs/*` にも一致するので先に置く
   app.route('/', spaRoutes);

@@ -92,4 +92,12 @@ describe('D1 の U7S', () => {
     for (const row of images) await db.insert(u7sImages).values(row);
     return createD1U7sImages(platform.env.DB);
   });
+
+  it('一覧は天体の番号が不正な行だけを除く', async () => {
+    const valid = image('45', '2024-01-01 00:00:00');
+    await drizzle(platform.env.DB)
+      .insert(u7sImages)
+      .values([{ ...valid, catalogue: 'PGC' }, valid]);
+    expect(await createD1U7sImages(platform.env.DB).list()).toEqual([valid]);
+  });
 });
