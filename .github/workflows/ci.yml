@@ -68,12 +68,23 @@ jobs:
     needs: [ci, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # 続けてマージしたときに、同じマイグレーションが同時に流れないようにする
+    concurrency: deploy-production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
       - run: nci
       # api の Worker が web のビルド成果物（apps/web/dist）をアセットとして配る
       - run: nlx turbo run build --filter=@placeastro/web
+      # デプロイより先に流す。新しいコードが、まだないテーブルを読むと 500 になる
+      - name: Migrate production D1
+        working-directory: packages/database
+        run: nr migrate:prod
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # apps/api/wrangler.jsonc の env.production と揃える
+          CLOUDFLARE_DATABASE_ID: cea447ae-8fa0-4755-a225-bfb55009d411
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
