@@ -3,9 +3,7 @@ import type { ImageNotFound } from '@placeastro/shared';
 import { type Result, ResultAsync, err, ok } from 'neverthrow';
 import { UpstreamError } from '../lib/upstream-error';
 import type { PlaceImage } from '../repositories/image-catalogue';
-
-/** URL のクエリーで受け取った文字列のまま扱う */
-export type Dimensions = { width: string; height: string };
+import type { Dimensions } from './dimensions';
 
 export type DeliveredImage = { body: ArrayBuffer; contentType: string };
 
@@ -20,8 +18,8 @@ function imgixUrl(
     'txt-fit': 'max',
     fit: 'fillmax',
     fill: 'blur',
-    w: width,
-    h: height,
+    w: String(width),
+    h: String(height),
   });
   return `${url}?${params}`;
 }

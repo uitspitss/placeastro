@@ -11,3 +11,9 @@ VALUES
   ('seed-m101', 'https://placehold.co/800x600/1a1a2e/e0e0e0?text=M101+Pinwheel', 'NASA, ESA, K. Kuntz (JHU), et al.', 'https://en.wikipedia.org/wiki/Pinwheel_Galaxy', 'M', '101', current_timestamp, current_timestamp),
   ('seed-ngc6543', 'https://placehold.co/800x600/1a1a2e/e0e0e0?text=NGC6543+Cats+Eye', 'NASA, ESA, HEIC, Hubble Heritage Team (STScI/AURA)', 'https://en.wikipedia.org/wiki/Cat%27s_Eye_Nebula', 'NGC', '6543', current_timestamp, current_timestamp),
   ('seed-ngc7293', 'https://placehold.co/800x600/1a1a2e/e0e0e0?text=NGC7293+Helix', 'NASA, ESA, C.R. ODell (Vanderbilt University)', 'https://en.wikipedia.org/wiki/Helix_Nebula', 'NGC', '7293', current_timestamp, current_timestamp);
+
+-- M の通称は 0003_common_names.sql で入る
+INSERT OR IGNORE INTO `object_common_names` (`catalogue`, `catalogue_number`, `common_name`)
+VALUES
+  ('NGC', '6543', 'Cat''s Eye Nebula'),
+  ('NGC', '7293', 'Helix Nebula');

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import type { PlaceImage } from './repositories/image-catalogue';
+import { createMemoryCommonNames } from './repositories/memory-common-names';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
 import { createMemoryU7sImages } from './repositories/memory-u7s-images';
 
@@ -60,6 +61,7 @@ function setup({
 
   const app = createApp(() => ({
     imageCatalogue: createMemoryImageCatalogue([{ ...orion, credits }]),
+    commonNames: createMemoryCommonNames(),
     u7sImages: createMemoryU7sImages(),
   }));
   const env = {
@@ -151,6 +153,7 @@ describe.each(imageRoutes)('%s の寸法', (path) => {
     ['?w=600&h=480', 'w=600&h=480'],
     ['?w=600', 'w=600&h=400'],
     ['?h=480', 'w=400&h=480'],
+    ['?w=1&h=2000', 'w=1&h=2000'],
   ])('"%s" を %s として imgix に渡す', async (query, dimensions) => {
     const { send, imgixUrls } = setup();
     await send(`${path}${query}`);
@@ -158,6 +161,18 @@ describe.each(imageRoutes)('%s の寸法', (path) => {
       `${SOURCE}?txt64=Y3JlZGl0OiBOQVNB&txt-color=FFFFFF&txt-shad=5&txt-fit=max&fit=fillmax&fill=blur&${dimensions}`,
     ]);
   });
+
+  it.each(['w=0', 'w=2001', 'h=-1', 'h=1.5', 'w=abc', 'w=', 'w=1e2'])(
+    '範囲外の寸法 %s は 400 を返し、imgix に取りに行かない',
+    async (query) => {
+      const { send, imgixUrls } = setup();
+      expect(await send(`${path}?${query}`)).toMatchObject({
+        status: 400,
+        body: 'w and h must be integers between 1 and 2000',
+      });
+      expect(imgixUrls).toHaveLength(0);
+    },
+  );
 });
 
 const INTERNAL_DETAIL = 'connection reset by 10.0.0.1';

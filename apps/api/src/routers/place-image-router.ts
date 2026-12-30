@@ -10,12 +10,17 @@ import {
   getUploadUrl,
   parseAndGetPlaceImage,
 } from '../services/place-image-service';
+import { withCommonNames } from '../services/with-common-names';
 
 export const placeImageRouter = {
   health: publicProcedure.handler(async () => 'OK' as const),
 
   list: publicProcedure.handler(async ({ context }) => {
-    return context.imageCatalogue.list();
+    const [images, names] = await Promise.all([
+      context.imageCatalogue.list(),
+      context.commonNames.list(),
+    ]);
+    return withCommonNames(images, names);
   }),
 
   getByKey: publicProcedure

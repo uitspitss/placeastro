@@ -26,4 +26,7 @@ export const client = {
   u7sImages: {
     list: fn(async () => []).mockName('client.u7sImages.list'),
   },
+  commonNames: {
+    save: fn(async () => {}).mockName('client.commonNames.save'),
+  },
 };

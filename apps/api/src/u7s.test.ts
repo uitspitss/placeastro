@@ -2,6 +2,7 @@ import { objectNumberSchema } from '@placeastro/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import type { PlaceImage } from './repositories/image-catalogue';
+import { createMemoryCommonNames } from './repositories/memory-common-names';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
 import { createMemoryU7sImages } from './repositories/memory-u7s-images';
 import type { U7sImage } from './repositories/u7s-images';
@@ -55,6 +56,7 @@ function setup({
   const stores = {
     imageCatalogue: createMemoryImageCatalogue(others),
     u7sImages: createMemoryU7sImages(u7s),
+    commonNames: createMemoryCommonNames(),
   };
   const app = createApp(() => stores);
 
@@ -190,6 +192,7 @@ describe('U7S の画像配信', () => {
       name: 'M45',
       credit: null,
       sourceUrl: null,
+      commonName: null,
     });
   });
 
@@ -212,15 +215,6 @@ describe('/random と U7S', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     expect(await (await send('/random')).text()).toBe(pleiades.objectKey);
   });
-
-  it('U7S で返せない寸法なら U7S を候補から外す', async () => {
-    const { send, transforms } = setup({ others: [orion] });
-    vi.spyOn(Math, 'random').mockReturnValue(0.999);
-    const res = await send('/random?w=3000');
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe('imgix');
-    expect(transforms).toHaveLength(0);
-  });
 });
 
 describe('U7S の oRPC', () => {
@@ -233,6 +227,7 @@ describe('U7S の oRPC', () => {
           catalogue: 'M',
           catalogueNumber: '45',
           registeredAt: pleiades.registeredAt,
+          commonName: null,
         },
       ],
     });

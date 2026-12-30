@@ -8,6 +8,7 @@ const u7s = {
   isU7s: true,
   catalogue: 'M',
   catalogueNumber: '45',
+  commonName: '',
   credits: '',
   sourceUrl: '',
   file: file(1, 'image/jpeg'),
@@ -19,6 +20,15 @@ const messages = (input: unknown) =>
 describe('placeImageUploadSchema', () => {
   it('U7S はクレジットと出典がなくても通る', () => {
     expect(messages(u7s)).toBeUndefined();
+  });
+
+  it('通称は空でもよく、前後の空白を除く', () => {
+    const commonNameOf = (commonName: string) =>
+      placeImageUploadSchema.parse({ ...u7s, commonName }).commonName;
+    expect(commonNameOf('')).toBe('');
+    expect(commonNameOf('  ')).toBe('');
+    expect(commonNameOf(' Pleiades ')).toBe('Pleiades');
+    expect(messages({ ...u7s, commonName: 'a'.repeat(101) })).toHaveLength(1);
   });
 
   it('U7S でなければクレジットと出典が要る', () => {

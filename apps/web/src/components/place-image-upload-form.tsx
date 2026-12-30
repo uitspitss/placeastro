@@ -21,6 +21,7 @@ type FormValues = {
   isU7s: boolean;
   catalogue: string;
   catalogueNumber: string;
+  commonName: string;
   credits: string;
   sourceUrl: string;
   file: File | undefined;
@@ -30,6 +31,7 @@ const defaultValues: FormValues = {
   isU7s: false,
   catalogue: 'M',
   catalogueNumber: '',
+  commonName: '',
   credits: '',
   sourceUrl: '',
   file: undefined,
@@ -39,13 +41,23 @@ async function upload({
   data,
   replace,
 }: { data: PlaceImageUpload; replace: boolean }) {
-  const { catalogue, catalogueNumber, file } = data;
+  const { catalogue, catalogueNumber, commonName, file } = data;
+
+  const saveCommonName = async () => {
+    if (commonName) {
+      await client.commonNames.save({ catalogue, catalogueNumber, commonName });
+    }
+  };
 
   if (data.isU7s) {
+    // 画像より後に保存する。先にすると、登録済みで差し替えをやめても通称が変わる
     await uploadU7sImage({ catalogue, catalogueNumber, file, replace });
+    await saveCommonName();
     return;
   }
 
+  // 画像より先に保存する。後にすると、通称だけ失敗して送り直したときに画像が重複する
+  await saveCommonName();
   const { uploadUrl, imgixUrl } = await client.placeImages.getUploadUrl({
     key: `${catalogue}/${crypto.randomUUID()}`,
   });
@@ -97,16 +109,15 @@ export function PlaceImageUploadForm() {
       {
         onSuccess: () => {
           form.reset({ ...defaultValues, isU7s: data.isU7s });
-          queryClient.invalidateQueries({
-            queryKey: data.isU7s
-              ? u7sImageQueries.all()
-              : placeImageQueries.all(),
-          });
+          // 通称はどちらの一覧にも出るので、両方を取り直す
+          queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
+          queryClient.invalidateQueries({ queryKey: placeImageQueries.all() });
         },
         onError: (error) => {
+          // 登録済みのときも、画像の後で通称だけ失敗したときも、一覧を取り直すと
+          // 差し替えの表示が出るので、確かめてから送り直せる
+          queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
           if (error instanceof AlreadyRegisteredError) {
-            // 一覧を取り直すと差し替えの表示が出るので、確かめてから送り直せる
-            queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
             alert(`${error.message}. Submit again to replace it.`);
             return;
           }
@@ -176,6 +187,31 @@ export function PlaceImageUploadForm() {
           {form.formState.errors.catalogueNumber?.message && (
             <p className="text-xs text-destructive">
               {String(form.formState.errors.catalogueNumber.message)}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="commonName"
+            className="text-xs font-medium uppercase tracking-widest text-muted-foreground"
+          >
+            Name
+          </label>
+          <input
+            type="text"
+            id="commonName"
+            placeholder="e.g. Orion Nebula"
+            aria-describedby="commonNameHint"
+            className="w-full rounded-lg border border-border bg-secondary px-4 py-2.5 text-sm transition-colors placeholder:text-muted-foreground/50 focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/25"
+            {...form.register('commonName')}
+          />
+          <p id="commonNameHint" className="text-xs text-muted-foreground">
+            Optional. Leave empty to keep the current name.
+          </p>
+          {form.formState.errors.commonName?.message && (
+            <p className="text-xs text-destructive">
+              {String(form.formState.errors.commonName.message)}
             </p>
           )}
         </div>

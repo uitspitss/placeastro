@@ -1,17 +1,21 @@
+import { objectNumberSchema } from '@placeastro/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import type {
   ImageCatalogue,
   PlaceImage,
 } from './repositories/image-catalogue';
+import { createMemoryCommonNames } from './repositories/memory-common-names';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
 import { createMemoryU7sImages } from './repositories/memory-u7s-images';
+import type { U7sImage } from './repositories/u7s-images';
 
-// 登録はサインインが要る。認証は DB を使うので、サインイン済みに固定する
+const session = vi.hoisted(() => ({
+  current: null as null | { user: object; session: object },
+}));
+
 vi.mock('./lib/auth', () => ({
-  createAuth: () => ({
-    api: { getSession: async () => ({ user: {}, session: {} }) },
-  }),
+  createAuth: () => ({ api: { getSession: async () => session.current } }),
 }));
 
 const orion: PlaceImage = {
@@ -46,6 +50,15 @@ const nonNumeric: PlaceImage = {
 // 保存した順を、新しい順ともその逆とも違えておく
 const images = [ngc42, orion, nonNumeric];
 
+const objectNumber = (catalogue: string, catalogueNumber: string) =>
+  objectNumberSchema.parse({ catalogue, catalogueNumber });
+
+const pleiades: U7sImage = {
+  ...objectNumber('M', '45'),
+  objectKey: 'M/45/original',
+  registeredAt: '2024-01-01 00:00:00',
+};
+
 const env = {
   CORS_ORIGIN: 'http://localhost:3000',
   UMAMI_HOST: 'https://umami.example',
@@ -60,17 +73,27 @@ const ctx = {
 
 function setup(
   imageCatalogue: ImageCatalogue = createMemoryImageCatalogue(images),
+  u7s: U7sImage[] = [],
 ) {
+  const commonNames = createMemoryCommonNames([
+    { ...objectNumber('M', '42'), commonName: 'Orion Nebula' },
+    { ...objectNumber('M', '45'), commonName: 'Pleiades' },
+  ]);
   const app = createApp(() => ({
     imageCatalogue,
-    u7sImages: createMemoryU7sImages(),
+    u7sImages: createMemoryU7sImages(u7s),
+    commonNames,
   }));
 
   const send = (path: string, init?: RequestInit) =>
     app.fetch(new Request(`http://localhost${path}`, init), env, ctx);
 
-  const rpc = async (procedure: string, input?: unknown) => {
-    const res = await send(`/api/rpc/placeImages/${procedure}`, {
+  const rpc = async (
+    procedure: string,
+    input?: unknown,
+    router = 'placeImages',
+  ) => {
+    const res = await send(`/api/rpc/${router}/${procedure}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ json: input }),
@@ -83,6 +106,7 @@ function setup(
 }
 
 beforeEach(() => {
+  session.current = { user: {}, session: {} };
   for (const level of ['log', 'error'] as const) {
     vi.spyOn(console, level).mockImplementation(() => {});
   }
@@ -122,6 +146,7 @@ describe('画像ルートの天体の番号', () => {
       credit: 'NASA',
       sourceUrl: 'https://nasa.example/orion',
       name: 'M42',
+      commonName: 'Orion Nebula',
     });
   });
 
@@ -193,7 +218,11 @@ describe('画像カタログ', () => {
     const { rpc } = setup();
     expect(await rpc('list')).toEqual({
       status: 200,
-      json: [orion, ngc42, nonNumeric],
+      json: [
+        { ...orion, commonName: 'Orion Nebula' },
+        { ...ngc42, commonName: null },
+        { ...nonNumeric, commonName: null },
+      ],
     });
   });
 
@@ -267,5 +296,65 @@ describe('画像カタログ', () => {
         message: 'Internal server error',
       },
     });
+  });
+});
+
+describe('通称', () => {
+  it('通称のない天体の info は commonName を null で返す', async () => {
+    const { send } = setup();
+    expect(await (await send('/ngc/42/info')).json()).toMatchObject({
+      name: 'NGC42',
+      commonName: null,
+    });
+  });
+
+  const save = (input: object) => setup().rpc('save', input, 'commonNames');
+
+  it('保存した通称を、同じ天体の通常の画像と U7S の両方で返す', async () => {
+    const { send, rpc } = setup(
+      createMemoryImageCatalogue([{ ...orion, catalogueNumber: '45' }]),
+      [pleiades],
+    );
+    const saved = await rpc(
+      'save',
+      {
+        catalogue: 'm',
+        catalogueNumber: ' 45 ',
+        commonName: ' Seven Sisters ',
+      },
+      'commonNames',
+    );
+    expect(saved.status).toBe(200);
+
+    const commonName = 'Seven Sisters';
+    expect(await rpc('list')).toMatchObject({ json: [{ commonName }] });
+    expect(await rpc('list', undefined, 'u7sImages')).toMatchObject({
+      json: [{ commonName }],
+    });
+    for (const path of ['/m/45/info', '/u7s/m/45/info']) {
+      expect(await (await send(path)).json()).toMatchObject({ commonName });
+    }
+  });
+
+  it.each(['', '  ', 'a'.repeat(101)])(
+    '"%s" は通称として保存しない',
+    async (commonName) => {
+      const res = await save({
+        catalogue: 'M',
+        catalogueNumber: '42',
+        commonName,
+      });
+      expect(res.status).toBe(400);
+    },
+  );
+
+  it('未認証なら保存しない', async () => {
+    session.current = null;
+    const res = await save({
+      catalogue: 'M',
+      catalogueNumber: '42',
+      commonName: 'Orion',
+    });
+    expect(res.status).toBe(401);
   });
 });

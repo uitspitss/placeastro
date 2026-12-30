@@ -1,4 +1,5 @@
 import type { client } from '@/lib/client';
+import { toImagePath } from '@/lib/image-url';
 import { formatObjectNumber } from '@placeastro/shared';
 import type { PlaceImageListItem } from './place-image-list-state';
 
@@ -11,7 +12,10 @@ export function toPlaceImageListItems(
     PlaceImages[number],
     'id' | 'url' | 'credits' | 'sourceUrl' | 'createdAt'
   >[],
-  u7sImages: U7sImages,
+  u7sImages: Pick<
+    U7sImages[number],
+    'catalogue' | 'catalogueNumber' | 'registeredAt'
+  >[],
   apiUrl: string,
 ): PlaceImageListItem[] {
   const items = [
@@ -20,7 +24,7 @@ export function toPlaceImageListItems(
       item: { id, url, title: credits, sourceUrl },
     })),
     ...u7sImages.map((image) => {
-      const path = `u7s/${image.catalogue.toLowerCase()}/${encodeURIComponent(image.catalogueNumber)}`;
+      const path = toImagePath(image, { isU7s: true });
       return {
         registeredAt: image.registeredAt,
         item: {

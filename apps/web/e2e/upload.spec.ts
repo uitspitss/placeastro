@@ -33,9 +33,10 @@ test.describe('ログイン済み', () => {
   }) => {
     await page.goto('/docs/upload');
 
-    const submit = async (button: string) => {
+    const submit = async (button: string, name = '') => {
       await page.getByLabel('U7S (my own photo)').check();
       await page.getByLabel('Number').fill('45');
+      await page.getByLabel('Name').fill(name);
       await page.getByLabel('Image').setInputFiles('public/sepia.jpeg');
       const stored = page.waitForResponse(
         (res) => res.request().method() === 'PUT',
@@ -44,7 +45,7 @@ test.describe('ログイン済み', () => {
       expect((await stored).status()).toBe(204);
     };
 
-    await submit('Upload image');
+    await submit('Upload image', 'Seven Sisters');
     const image = page.getByRole('img', { name: 'U7S M45' });
     await expect(image).toBeVisible();
     // 元画像が保存され、変換して配信されるところまで通っていることの確認
@@ -58,6 +59,8 @@ test.describe('ログイン済み', () => {
     const info = await page.request.get('/u7s/m/45/info');
     expect(await info.json()).toEqual({
       name: 'M45',
+      // 2 回目は空欄で送ったので、1 回目の通称が残る
+      commonName: 'Seven Sisters',
       credit: null,
       sourceUrl: null,
     });

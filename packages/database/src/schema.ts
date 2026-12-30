@@ -34,3 +34,15 @@ export const u7sImages = sqliteTable(
     primaryKey({ columns: [table.catalogue, table.catalogueNumber] }),
   ],
 );
+
+export const objectCommonNames = sqliteTable(
+  'object_common_names',
+  {
+    catalogue: text().notNull(),
+    catalogueNumber: text('catalogue_number').notNull(),
+    commonName: text('common_name').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.catalogue, table.catalogueNumber] }),
+  ],
+);

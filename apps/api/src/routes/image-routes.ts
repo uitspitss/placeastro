@@ -1,23 +1,23 @@
-import { type PlaceImageError, formatObjectNumber } from '@placeastro/shared';
+import {
+  type ObjectNumber,
+  type PlaceImageError,
+  formatObjectNumber,
+} from '@placeastro/shared';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ResultAsync } from 'neverthrow';
+import { ResultAsync } from 'neverthrow';
 import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
 import {
-  type DeliveredImage,
-  type Dimensions,
-  deliverImage,
-} from '../services/image-delivery';
-import { parseAndGetPlaceImage } from '../services/place-image-service';
-import {
   type InvalidDimensions,
-  deliverU7sImage,
-  parseU7sDimensions,
-} from '../services/u7s-image-delivery';
+  parseDimensions,
+} from '../services/dimensions';
+import { type DeliveredImage, deliverImage } from '../services/image-delivery';
+import { parseAndGetPlaceImage } from '../services/place-image-service';
+import { deliverU7sImage } from '../services/u7s-image-delivery';
 import { parseAndGetU7sImage } from '../services/u7s-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
@@ -90,11 +90,11 @@ function sendTracking(c: Context<HonoEnv, any>, url: string) {
   );
 }
 
-function requestedDimensions(c: Context<HonoEnv>): Dimensions {
-  return {
+function requestedDimensions(c: Context<HonoEnv>) {
+  return parseDimensions({
     width: c.req.query('w') ?? '400',
     height: c.req.query('h') ?? '400',
-  };
+  });
 }
 
 function respondWithImage(
@@ -108,15 +108,36 @@ function respondWithImage(
   );
 }
 
+function infoOf<Attribution extends object>(
+  c: Context<HonoEnv>,
+  objectNumber: Pick<ObjectNumber, 'catalogue' | 'catalogueNumber'>,
+  attribution: Attribution,
+) {
+  return ResultAsync.fromSafePromise(
+    c.get('commonNames').findByObjectNumber(objectNumber),
+  ).map((commonName) => ({
+    ...attribution,
+    name: formatObjectNumber(objectNumber),
+    commonName: commonName ?? null,
+  }));
+}
+
 // GET /random — must be registered before /:catalogue/:catalogueNumber
 imageRoutes.get('/random', edgeCache, async (c) => {
   sendTracking(c, '/random');
 
-  const dimensions = requestedDimensions(c);
+  const requested = requestedDimensions(c);
+  if (requested.isErr()) {
+    return c.text(
+      requested.error.message,
+      statusByErrorType[requested.error.type],
+    );
+  }
+  const dimensions = requested.value;
+
   const [placeImages, u7sImages] = await Promise.all([
     c.get('imageCatalogue').list(),
-    // 返せない寸法のまま候補に残すと、同じ URL の成否が抽選で変わる
-    parseU7sDimensions(dimensions).isOk() ? c.get('u7sImages').list() : [],
+    c.get('u7sImages').list(),
   ]);
   const candidates = [
     ...placeImages.map((image) => () => deliverImage(image, dimensions)),
@@ -137,18 +158,12 @@ imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber/info`, edgeCache, (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/u7s/${catalogue}/${catalogueNumber}/info`);
 
-  return parseAndGetU7sImage(
-    c.get('u7sImages'),
-    catalogue,
-    catalogueNumber,
-  ).match(
-    (image) =>
-      c.json(
-        { credit: null, sourceUrl: null, name: formatObjectNumber(image) },
-        200,
-      ),
-    (error) => c.text(error.message, statusByErrorType[error.type]),
-  );
+  return parseAndGetU7sImage(c.get('u7sImages'), catalogue, catalogueNumber)
+    .andThen((image) => infoOf(c, image, { credit: null, sourceUrl: null }))
+    .match(
+      (info) => c.json(info, 200),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
+    );
 });
 
 imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber`, edgeCache, (c) => {
@@ -158,7 +173,10 @@ imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber`, edgeCache, (c) => {
   return respondWithImage(
     c,
     parseAndGetU7sImage(c.get('u7sImages'), catalogue, catalogueNumber).andThen(
-      (image) => deliverU7sImage(c.env, image, requestedDimensions(c)),
+      (image) =>
+        requestedDimensions(c).asyncAndThen((dimensions) =>
+          deliverU7sImage(c.env, image, dimensions),
+        ),
     ),
   );
 });
@@ -172,18 +190,17 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
     c.get('imageCatalogue'),
     catalogue,
     catalogueNumber,
-  ).match(
-    (placeImage) =>
-      c.json(
-        {
-          credit: placeImage.credits,
-          sourceUrl: placeImage.sourceUrl,
-          name: formatObjectNumber(placeImage),
-        },
-        200,
-      ),
-    (error) => c.text(error.message, statusByErrorType[error.type]),
-  );
+  )
+    .andThen((placeImage) =>
+      infoOf(c, placeImage, {
+        credit: placeImage.credits,
+        sourceUrl: placeImage.sourceUrl,
+      }),
+    )
+    .match(
+      (info) => c.json(info, 200),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
+    );
 });
 
 imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
@@ -196,6 +213,10 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
       c.get('imageCatalogue'),
       catalogue,
       catalogueNumber,
-    ).andThen((image) => deliverImage(image, requestedDimensions(c))),
+    ).andThen((image) =>
+      requestedDimensions(c).asyncAndThen((dimensions) =>
+        deliverImage(image, dimensions),
+      ),
+    ),
   );
 });
