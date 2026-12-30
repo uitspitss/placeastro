@@ -8,16 +8,12 @@ import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
 import {
-  type DeliveredImage,
-  type Dimensions,
-  deliverImage,
-} from '../services/image-delivery';
-import { parseAndGetPlaceImage } from '../services/place-image-service';
-import {
   type InvalidDimensions,
-  deliverU7sImage,
-  parseU7sDimensions,
-} from '../services/u7s-image-delivery';
+  parseDimensions,
+} from '../services/dimensions';
+import { type DeliveredImage, deliverImage } from '../services/image-delivery';
+import { parseAndGetPlaceImage } from '../services/place-image-service';
+import { deliverU7sImage } from '../services/u7s-image-delivery';
 import { parseAndGetU7sImage } from '../services/u7s-image-service';
 
 const CACHE_TTL_SECONDS = 3600;
@@ -90,11 +86,11 @@ function sendTracking(c: Context<HonoEnv, any>, url: string) {
   );
 }
 
-function requestedDimensions(c: Context<HonoEnv>): Dimensions {
-  return {
+function requestedDimensions(c: Context<HonoEnv>) {
+  return parseDimensions({
     width: c.req.query('w') ?? '400',
     height: c.req.query('h') ?? '400',
-  };
+  });
 }
 
 function respondWithImage(
@@ -112,11 +108,18 @@ function respondWithImage(
 imageRoutes.get('/random', edgeCache, async (c) => {
   sendTracking(c, '/random');
 
-  const dimensions = requestedDimensions(c);
+  const requested = requestedDimensions(c);
+  if (requested.isErr()) {
+    return c.text(
+      requested.error.message,
+      statusByErrorType[requested.error.type],
+    );
+  }
+  const dimensions = requested.value;
+
   const [placeImages, u7sImages] = await Promise.all([
     c.get('imageCatalogue').list(),
-    // 返せない寸法のまま候補に残すと、同じ URL の成否が抽選で変わる
-    parseU7sDimensions(dimensions).isOk() ? c.get('u7sImages').list() : [],
+    c.get('u7sImages').list(),
   ]);
   const candidates = [
     ...placeImages.map((image) => () => deliverImage(image, dimensions)),
@@ -158,7 +161,10 @@ imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber`, edgeCache, (c) => {
   return respondWithImage(
     c,
     parseAndGetU7sImage(c.get('u7sImages'), catalogue, catalogueNumber).andThen(
-      (image) => deliverU7sImage(c.env, image, requestedDimensions(c)),
+      (image) =>
+        requestedDimensions(c).asyncAndThen((dimensions) =>
+          deliverU7sImage(c.env, image, dimensions),
+        ),
     ),
   );
 });
@@ -196,6 +202,10 @@ imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {
       c.get('imageCatalogue'),
       catalogue,
       catalogueNumber,
-    ).andThen((image) => deliverImage(image, requestedDimensions(c))),
+    ).andThen((image) =>
+      requestedDimensions(c).asyncAndThen((dimensions) =>
+        deliverImage(image, dimensions),
+      ),
+    ),
   );
 });

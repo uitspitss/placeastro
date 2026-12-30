@@ -212,15 +212,6 @@ describe('/random と U7S', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     expect(await (await send('/random')).text()).toBe(pleiades.objectKey);
   });
-
-  it('U7S で返せない寸法なら U7S を候補から外す', async () => {
-    const { send, transforms } = setup({ others: [orion] });
-    vi.spyOn(Math, 'random').mockReturnValue(0.999);
-    const res = await send('/random?w=3000');
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe('imgix');
-    expect(transforms).toHaveLength(0);
-  });
 });
 
 describe('U7S の oRPC', () => {
