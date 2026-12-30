@@ -17,13 +17,15 @@
     "find-local-db": "bash scripts/find-local-db.sh",
     "generate": "cross-env LOCAL_DB_PATH=$(bash scripts/find-local-db.sh 1) drizzle-kit generate",
     "migrate:local": "wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0000_init.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0001_auth.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0002_u7s_images.sql",
+    "migrate:prod:check": "node scripts/check-production-migrations.ts",
     "migrate:prod": "cross-env NODE_ENV=production drizzle-kit migrate",
     "seed:local": "wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/seed.sql",
     "push": "drizzle-kit push",
     "studio": "cross-env LOCAL_DB_PATH=$(bash scripts/find-local-db.sh 1) drizzle-kit studio",
     "studio:prod": "cross-env NODE_ENV=production drizzle-kit studio",
     "dev": "cross-env LOCAL_DB_PATH=$(bash scripts/find-local-db.sh) drizzle-kit studio",
-    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "clean": "rm -rf node_modules"
   },
   "dependencies": {
@@ -33,10 +35,12 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20240815.0",
     "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.6",
     "better-sqlite3": "^13.2.0",
     "cross-env": "^7.0.3",
     "dotenv": "^16.4.5",
     "drizzle-kit": "^0.31.10",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.0"
   }
 }
