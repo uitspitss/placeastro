@@ -60,11 +60,14 @@ api の Worker が web のビルド成果物（`apps/web/dist`）を静的アセ
 
 Actions に次の値を登録しておく。
 
-| 種類 | 名前 | 用途 |
-|---|---|---|
-| Secret | `CLOUDFLARE_API_TOKEN` | Worker のデプロイ |
-| Secret | `CLOUDFLARE_D1_TOKEN` | 本番の D1 のマイグレーション（権限は Account > D1 > Edit） |
-| Variable | `CLOUDFLARE_ACCOUNT_ID` | 同上 |
+| 登録先 | 種類 | 名前 | 用途 |
+|---|---|---|---|
+| リポジトリ | Secret | `CLOUDFLARE_API_TOKEN` | Worker のデプロイ |
+| Environment `production` | Secret | `CLOUDFLARE_D1_TOKEN` | 本番の D1 のマイグレーション（権限は Account > D1 > Edit） |
+| Environment `production` | Variable | `CLOUDFLARE_ACCOUNT_ID` | 同上 |
+
+`production` は `main` からしか使えない。D1 のトークンは対象を 1 つのデータベースに絞れず、
+アカウントのすべての D1 を編集できるので、リポジトリの Secret には置かない。
 
 ### 本番の D1 のマイグレーション
 
