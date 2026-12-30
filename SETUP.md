@@ -54,10 +54,31 @@ E2E は既定の vars のまま `wrangler dev` を起動するのでサインア
 ## デプロイ
 
 `main` への push で `.github/workflows/ci.yml` が lint / typecheck / test / E2E を
-通してから、web をビルドして api の Worker をデプロイする。
+通してから、web をビルドし、本番の D1 に未適用のマイグレーションを流して、api の Worker をデプロイする。
 api の Worker が web のビルド成果物（`apps/web/dist`）を静的アセットとして配る
 （[ADR 0001](docs/adr/0001-single-worker-serves-spa.md)）。**手元から `wrangler deploy` しないこと。**
-Cloudflare の API トークンは Actions の `CLOUDFLARE_API_TOKEN` secret にある。
+
+Actions に次の値を登録しておく。
+
+| 登録先 | 種類 | 名前 | 用途 |
+|---|---|---|---|
+| リポジトリ | Secret | `CLOUDFLARE_API_TOKEN` | Worker のデプロイ |
+| Environment `production` | Secret | `CLOUDFLARE_D1_TOKEN` | 本番の D1 のマイグレーション（権限は Account > D1 > Edit） |
+| Environment `production` | Variable | `CLOUDFLARE_ACCOUNT_ID` | 同上 |
+
+`production` は `main` からしか使えない。D1 のトークンは対象を 1 つのデータベースに絞れず、
+アカウントのすべての D1 を編集できるので、リポジトリの Secret には置かない。
+
+### 本番の D1 のマイグレーション
+
+`packages/database/drizzle` のうち、本番の `__drizzle_migrations` の最後の記録より新しいものが流れる。
+
+- **手で SQL を流さないこと。** 履歴に残らず、次のデプロイが `CREATE TABLE` などで失敗する。
+- 流し終えてからデプロイが済むまでは、古いコードが新しいスキーマで動く。
+  列やテーブルの削除と改名は、使わなくするデプロイと消すデプロイの 2 回に分ける。
+- 失敗するとデプロイも止まる。`drizzle-kit` はエラーの理由を出さず、SQL を 1 文ずつ送るので
+  途中まで適用されていることもある。本番のテーブルと `__drizzle_migrations` を見て、
+  揃えてから流し直す。
 
 ## 関連ドキュメント
 
