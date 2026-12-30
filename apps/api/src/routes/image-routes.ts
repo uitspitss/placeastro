@@ -1,9 +1,13 @@
-import { type PlaceImageError, formatObjectNumber } from '@placeastro/shared';
+import {
+  type ObjectNumber,
+  type PlaceImageError,
+  formatObjectNumber,
+} from '@placeastro/shared';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ResultAsync } from 'neverthrow';
+import { ResultAsync } from 'neverthrow';
 import { describeError } from '../lib/redact-query-params';
 import { trackPageview } from '../lib/umami';
 import type { HonoEnv } from '../orpc';
@@ -108,6 +112,20 @@ function respondWithImage(
   );
 }
 
+function infoOf<Attribution extends object>(
+  c: Context<HonoEnv>,
+  objectNumber: Pick<ObjectNumber, 'catalogue' | 'catalogueNumber'>,
+  attribution: Attribution,
+) {
+  return ResultAsync.fromSafePromise(
+    c.get('commonNames').findByObjectNumber(objectNumber),
+  ).map((commonName) => ({
+    ...attribution,
+    name: formatObjectNumber(objectNumber),
+    commonName: commonName ?? null,
+  }));
+}
+
 // GET /random — must be registered before /:catalogue/:catalogueNumber
 imageRoutes.get('/random', edgeCache, async (c) => {
   sendTracking(c, '/random');
@@ -137,18 +155,12 @@ imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber/info`, edgeCache, (c) => {
   const { catalogue, catalogueNumber } = c.req.param();
   sendTracking(c, `/u7s/${catalogue}/${catalogueNumber}/info`);
 
-  return parseAndGetU7sImage(
-    c.get('u7sImages'),
-    catalogue,
-    catalogueNumber,
-  ).match(
-    (image) =>
-      c.json(
-        { credit: null, sourceUrl: null, name: formatObjectNumber(image) },
-        200,
-      ),
-    (error) => c.text(error.message, statusByErrorType[error.type]),
-  );
+  return parseAndGetU7sImage(c.get('u7sImages'), catalogue, catalogueNumber)
+    .andThen((image) => infoOf(c, image, { credit: null, sourceUrl: null }))
+    .match(
+      (info) => c.json(info, 200),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
+    );
 });
 
 imageRoutes.get(`${U7S}/:catalogue/:catalogueNumber`, edgeCache, (c) => {
@@ -172,18 +184,17 @@ imageRoutes.get('/:catalogue/:catalogueNumber/info', edgeCache, async (c) => {
     c.get('imageCatalogue'),
     catalogue,
     catalogueNumber,
-  ).match(
-    (placeImage) =>
-      c.json(
-        {
-          credit: placeImage.credits,
-          sourceUrl: placeImage.sourceUrl,
-          name: formatObjectNumber(placeImage),
-        },
-        200,
-      ),
-    (error) => c.text(error.message, statusByErrorType[error.type]),
-  );
+  )
+    .andThen((placeImage) =>
+      infoOf(c, placeImage, {
+        credit: placeImage.credits,
+        sourceUrl: placeImage.sourceUrl,
+      }),
+    )
+    .match(
+      (info) => c.json(info, 200),
+      (error) => c.text(error.message, statusByErrorType[error.type]),
+    );
 });
 
 imageRoutes.get('/:catalogue/:catalogueNumber', edgeCache, (c) => {

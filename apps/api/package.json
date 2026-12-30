@@ -7,7 +7,7 @@
   "types": "./src/client-types.ts",
   "scripts": {
     "dev": "pnpm run migrate:local; mkdir -p ../web/dist; portless run --name api -- sh -c 'wrangler dev --local --persist-to .wrangler/state --port $PORT'",
-    "migrate:local": "wrangler d1 execute DB --local --file=../../packages/database/drizzle/0000_init.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/0001_auth.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/0002_u7s_images.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/seed.sql",
+    "migrate:local": "wrangler d1 execute DB --local --file=../../packages/database/drizzle/0000_init.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/0001_auth.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/0002_u7s_images.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/0003_common_names.sql; wrangler d1 execute DB --local --file=../../packages/database/drizzle/seed.sql",
     "deploy:dry-run": "wrangler deploy --env production --dry-run --outdir dist",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",

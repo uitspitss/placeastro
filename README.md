@@ -18,7 +18,7 @@
 | `GET /ic/434`、`GET /sh2/155` | IC カタログ、シャープレスカタログ |
 | `GET /u7s/m/45` | U7S（作者が自分で撮影した写真）の Messier 45 |
 | `GET /random` | インデックス済みの中からランダムに1枚 |
-| `GET /m/42/info` | クレジットと出典を JSON で返す（U7S は `/u7s/m/45/info`。どちらも `null`） |
+| `GET /m/42/info` | クレジットと出典を JSON で返す（U7S は `/u7s/m/45/info`。どちらも `null`）。`name` は番号の表記（`M42`）、`commonName` は通称（`Orion Nebula`。なければ `null`） |
 
 `w` / `h` でサイズを指定する（既定は 400x400）。例: `/m/42?w=720&h=480`。
 画像には imgix でクレジットが焼き込まれる。U7S の画像にはクレジットが入らず、

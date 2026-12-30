@@ -170,13 +170,13 @@ describe('天体の番号が不正な行', () => {
   const d1WithInvalidRows = () => ({
     prepare: (sql: string) =>
       d1Stub(async () =>
-        sql.includes('u7s_images')
-          ? []
-          : [
+        sql.includes('"place_images"')
+          ? [
               row('unknown-catalogue', 'PGC', '434'),
               row('valid', 'M', '42'),
               row('empty-number', 'M', ''),
-            ],
+            ]
+          : [],
       ).prepare(),
   });
 
