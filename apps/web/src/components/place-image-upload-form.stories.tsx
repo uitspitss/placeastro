@@ -1,6 +1,6 @@
 import { client } from '@/lib/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, mocked, userEvent } from 'storybook/test';
+import { expect, mocked, spyOn, userEvent, waitFor } from 'storybook/test';
 import { PlaceImageUploadForm } from './place-image-upload-form';
 
 const meta = {
@@ -12,6 +12,7 @@ const meta = {
         catalogue: 'M',
         catalogueNumber: '45',
         registeredAt: '2024-01-01 00:00:00',
+        commonName: 'Pleiades',
       },
     ]);
   },
@@ -38,5 +39,34 @@ export const ReplacingU7s: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Replace image' }),
     ).toBeVisible();
+  },
+};
+
+export const SavingName: Story = {
+  play: async ({ canvas }) => {
+    mocked(client.commonNames.save).mockRejectedValue(new Error('offline'));
+    const alert = spyOn(window, 'alert').mockImplementation(() => {});
+
+    await userEvent.type(canvas.getByLabelText('Number'), '42');
+    await userEvent.type(canvas.getByLabelText('Name'), 'Orion Nebula');
+    await userEvent.type(canvas.getByLabelText('Credits'), 'NASA');
+    await userEvent.type(
+      canvas.getByLabelText('Source URL'),
+      'https://example.invalid/',
+    );
+    await userEvent.upload(
+      canvas.getByLabelText('Image'),
+      new File(['image'], 'orion.jpg', { type: 'image/jpeg' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Upload image' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    await expect(client.commonNames.save).toHaveBeenCalledWith({
+      catalogue: 'M',
+      catalogueNumber: '42',
+      commonName: 'Orion Nebula',
+    });
+    // 通称を保存できなければ、画像も登録しない
+    await expect(client.placeImages.create).not.toHaveBeenCalled();
   },
 };

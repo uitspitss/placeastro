@@ -16,7 +16,7 @@
   "scripts": {
     "find-local-db": "bash scripts/find-local-db.sh",
     "generate": "cross-env LOCAL_DB_PATH=$(bash scripts/find-local-db.sh 1) drizzle-kit generate",
-    "migrate:local": "wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0000_init.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0001_auth.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0002_u7s_images.sql",
+    "migrate:local": "wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0000_init.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0001_auth.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0002_u7s_images.sql && wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/0003_common_names.sql",
     "migrate:prod": "cross-env NODE_ENV=production drizzle-kit migrate",
     "seed:local": "wrangler d1 execute DB --local --config=../../apps/api/wrangler.jsonc --file=./drizzle/seed.sql",
     "push": "drizzle-kit push",

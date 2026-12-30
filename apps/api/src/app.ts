@@ -17,6 +17,7 @@ import {
 } from './lib/redact-query-params';
 import { UpstreamError } from './lib/upstream-error';
 import type { HonoEnv, Stores } from './orpc';
+import { commonNameRouter } from './routers/common-name-router';
 import { placeImageRouter } from './routers/place-image-router';
 import { u7sImageRouter } from './routers/u7s-image-router';
 import { imageRoutes } from './routes/image-routes';
@@ -26,6 +27,7 @@ import { u7sRegistrationRoutes } from './routes/u7s-registration-routes';
 export const appRouter = {
   placeImages: placeImageRouter,
   u7sImages: u7sImageRouter,
+  commonNames: commonNameRouter,
 };
 
 export type AppRouter = typeof appRouter;
@@ -74,9 +76,10 @@ export function createApp(openStores: (env: Cloudflare.Env) => Stores) {
   app.use('*', contextStorage());
 
   app.use('*', (c, next) => {
-    const { imageCatalogue, u7sImages } = openStores(c.env);
+    const { imageCatalogue, u7sImages, commonNames } = openStores(c.env);
     c.set('imageCatalogue', imageCatalogue);
     c.set('u7sImages', u7sImages);
+    c.set('commonNames', commonNames);
     return next();
   });
 
@@ -106,6 +109,7 @@ export function createApp(openStores: (env: Cloudflare.Env) => Stores) {
         env: c.env,
         imageCatalogue: c.get('imageCatalogue'),
         u7sImages: c.get('u7sImages'),
+        commonNames: c.get('commonNames'),
         request: c.req.raw,
       },
     });

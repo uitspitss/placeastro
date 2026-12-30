@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import type { PlaceImage } from './repositories/image-catalogue';
+import { createMemoryCommonNames } from './repositories/memory-common-names';
 import { createMemoryImageCatalogue } from './repositories/memory-image-catalogue';
 import { createMemoryU7sImages } from './repositories/memory-u7s-images';
 
@@ -60,6 +61,7 @@ function setup({
 
   const app = createApp(() => ({
     imageCatalogue: createMemoryImageCatalogue([{ ...orion, credits }]),
+    commonNames: createMemoryCommonNames(),
     u7sImages: createMemoryU7sImages(),
   }));
   const env = {

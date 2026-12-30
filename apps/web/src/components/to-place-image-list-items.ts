@@ -11,7 +11,10 @@ export function toPlaceImageListItems(
     PlaceImages[number],
     'id' | 'url' | 'credits' | 'sourceUrl' | 'createdAt'
   >[],
-  u7sImages: U7sImages,
+  u7sImages: Pick<
+    U7sImages[number],
+    'catalogue' | 'catalogueNumber' | 'registeredAt'
+  >[],
   apiUrl: string,
 ): PlaceImageListItem[] {
   const items = [

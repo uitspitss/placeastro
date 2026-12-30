@@ -3,13 +3,15 @@
 
 import { os, ORPCError } from '@orpc/server';
 import { createAuth } from './lib/auth';
+import type { CommonNames } from './repositories/common-names';
 import type { ImageCatalogue } from './repositories/image-catalogue';
 import type { U7sImages } from './repositories/u7s-images';
 
-/** 画像の情報の保存先 */
+/** 画像と天体の情報の保存先 */
 export type Stores = {
   imageCatalogue: ImageCatalogue;
   u7sImages: U7sImages;
+  commonNames: CommonNames;
 };
 
 type InitialContext = Stores & {
