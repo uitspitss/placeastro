@@ -61,7 +61,6 @@ export const optimizeDepsInclude = [
   'lucide-react',
   '@heroicons/react/24/outline',
   'embla-carousel-react',
-  'embla-carousel-autoplay',
   '@radix-ui/react-tooltip',
   'usehooks-ts',
   '@hookform/resolvers/zod',

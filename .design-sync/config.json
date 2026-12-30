@@ -12,7 +12,6 @@
     "carousel": "Carousel",
     "tooltip": "Tooltip",
     "copy-to-clipboard": "CopyToClipboard",
-    "gallery": "Gallery",
     "place-image-list": "PlaceImageList"
   },
   "storyImports": {
@@ -21,7 +20,6 @@
       "/packages/ui/src/carousel.tsx",
       "/packages/ui/src/tooltip.tsx",
       "/apps/web/src/components/copy-to-clipboard.tsx",
-      "/apps/web/src/components/gallery.tsx",
       "/apps/web/src/components/place-image-list.tsx"
     ]
   },

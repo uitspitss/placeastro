@@ -33,20 +33,20 @@ const { DarkTheme, Button } = window.Placeastro;
 - `Button`: `variant` = default | secondary | destructive | outline | ghost | link, `size` = default | sm | lg | icon, `asChild`.
 - `Carousel` + `CarouselContent` / `CarouselItem` / `CarouselPrevious` / `CarouselNext` (Embla, `opts` passes Embla options). The prev/next buttons sit outside the slide (`-left-12` / `-right-12`), so leave horizontal room (e.g. `px-16`).
 - `Tooltip` + `TooltipTrigger asChild` / `TooltipContent` (the provider is built in; content is portalled with an amber `bg-primary` surface).
-- `Gallery` (`imageUrls: string[]`): an autoplaying square image carousel. `CopyToClipboard` (`text`): a clipboard icon.
+- `CopyToClipboard` (`text`): a clipboard icon.
 
 Per-component API and examples: `components/<Name>/README.md` and `components/index.d.ts`.
 
 ## Example
 
 ```jsx
-const { DarkTheme, Button, Gallery } = window.Placeastro;
+const { DarkTheme, Button } = window.Placeastro;
 <DarkTheme>
   <main className="mx-auto max-w-5xl px-6 py-12">
     <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl italic tracking-tight">M16 — Eagle Nebula</h1>
     <p className="mb-8 text-sm text-muted-foreground">NASA / ESA</p>
     <div className="flex flex-col items-center gap-6">
-      <Gallery imageUrls={urls} />
+      <img src={url} alt="M16 Eagle Nebula" className="rounded-xl border" />
       <Button variant="outline">Copy URL</Button>
     </div>
   </main>
