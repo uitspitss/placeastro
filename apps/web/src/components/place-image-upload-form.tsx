@@ -43,16 +43,21 @@ async function upload({
 }: { data: PlaceImageUpload; replace: boolean }) {
   const { catalogue, catalogueNumber, commonName, file } = data;
 
-  // 画像より先に保存する。後にすると、通称だけ失敗して送り直したときに画像が重複する
-  if (commonName) {
-    await client.commonNames.save({ catalogue, catalogueNumber, commonName });
-  }
+  const saveCommonName = async () => {
+    if (commonName) {
+      await client.commonNames.save({ catalogue, catalogueNumber, commonName });
+    }
+  };
 
   if (data.isU7s) {
+    // 画像より後に保存する。先にすると、登録済みで差し替えをやめても通称が変わる
     await uploadU7sImage({ catalogue, catalogueNumber, file, replace });
+    await saveCommonName();
     return;
   }
 
+  // 画像より先に保存する。後にすると、通称だけ失敗して送り直したときに画像が重複する
+  await saveCommonName();
   const { uploadUrl, imgixUrl } = await client.placeImages.getUploadUrl({
     key: `${catalogue}/${crypto.randomUUID()}`,
   });
@@ -109,9 +114,10 @@ export function PlaceImageUploadForm() {
           queryClient.invalidateQueries({ queryKey: placeImageQueries.all() });
         },
         onError: (error) => {
+          // 登録済みのときも、画像の後で通称だけ失敗したときも、一覧を取り直すと
+          // 差し替えの表示が出るので、確かめてから送り直せる
+          queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
           if (error instanceof AlreadyRegisteredError) {
-            // 一覧を取り直すと差し替えの表示が出るので、確かめてから送り直せる
-            queryClient.invalidateQueries({ queryKey: u7sImageQueries.all() });
             alert(`${error.message}. Submit again to replace it.`);
             return;
           }
