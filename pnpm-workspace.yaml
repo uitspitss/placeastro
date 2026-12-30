@@ -20,9 +20,9 @@ catalog:
   neverthrow: ^8.2.0
 
 # install 時のスクリプトは、無いと動かないものだけ許可する。
-# better-sqlite3 は drizzle-kit studio が使うバイナリをここで取得する
+# better-sqlite3 はビルド済みバイナリを同梱している
 allowBuilds:
-  better-sqlite3: true
+  better-sqlite3: false
   "@biomejs/biome": false
   esbuild: false
   lefthook: false

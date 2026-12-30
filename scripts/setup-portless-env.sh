@@ -1,5 +1,5 @@
 #!/bin/bash
-# portless 使用時の apps/api/.dev.vars を生成する
+# portless 使用時の apps/api/.dev.vars に URL を設定する
 # worktrunk の post_create フックや手動で実行
 
 # worktrunk フックでは mise shim が PATH に無い場合がある
@@ -20,9 +20,22 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-cat > "$PROJECT_ROOT/apps/api/.dev.vars" <<EOF
-CORS_ORIGIN=${WEB_URL}
-BETTER_AUTH_URL=${WEB_URL}
-EOF
+DEV_VARS="$PROJECT_ROOT/apps/api/.dev.vars"
 
-echo "Generated apps/api/.dev.vars: CORS_ORIGIN=${WEB_URL}"
+# 手で埋めた秘密の値は gitignore 済みで復元できないため、URL の 2 行以外は残す
+KEPT=""
+if [ -f "$DEV_VARS" ]; then
+  if ! KEPT=$(sed -E '/^[[:space:]]*(CORS_ORIGIN|BETTER_AUTH_URL)[[:space:]]*=/d' "$DEV_VARS"); then
+    echo "failed to read apps/api/.dev.vars, leaving it unchanged" >&2
+    exit 1
+  fi
+fi
+
+{
+  if [ -n "$KEPT" ]; then
+    printf '%s\n' "$KEPT"
+  fi
+  printf 'CORS_ORIGIN=%s\nBETTER_AUTH_URL=%s\n' "$WEB_URL" "$WEB_URL"
+} > "$DEV_VARS"
+
+echo "Updated apps/api/.dev.vars: CORS_ORIGIN=${WEB_URL}"
